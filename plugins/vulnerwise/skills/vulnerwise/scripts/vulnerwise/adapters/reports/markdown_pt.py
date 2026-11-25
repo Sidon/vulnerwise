@@ -1,0 +1,345 @@
+"""Relatório Markdown em português."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from datetime import datetime
+
+from vulnerwise import __version__
+from vulnerwise.adapters.reports import remediation
+from vulnerwise.domain.code_issue import IssueLevel
+from vulnerwise.domain.finding import Finding
+from vulnerwise.domain.package import PinKind
+from vulnerwise.domain.report import AuditReport, SourceState
+from vulnerwise.domain.risk import RiskLevel, severity_divergence
+from vulnerwise.domain.status import KevStatus, Status, Usage
+
+MAX_WARNINGS = 20
+MAX_DETAILS = 30
+MAX_CODE_ISSUES = 50
+
+LIMITATIONS = (
+    "Ausência de resultado não prova ausência de vulnerabilidades: a conclusão se limita "
+    "às fontes consultadas, na data indicada, e às versões efetivamente identificadas.",
+    "Uma CVE fora da CISA KEV não está demonstrada como não explorada; apenas não consta "
+    "no catálogo.",
+    '"Uso provável" indica que o pacote é importado no código; não demonstra que a função '
+    "vulnerável é chamada nem que a falha é explorável.",
+    "Versões flutuantes e desconhecidas geram resultado indeterminado. Fixe versões ou "
+    "use um lock file para uma conclusão definitiva.",
+    "A versão corrigida sugerida não é verificada contra advisories que não afetam a "
+    "versão atual. Reexecute a auditoria após atualizar.",
+)
+
+
+def _n(count: int, singular: str, plural: str) -> str:
+    return f"{count} {singular if count == 1 else plural}"
+
+
+def _cell(text: object) -> str:
+    return str(text).replace("|", "\\|").replace("\n", " ").strip()
+
+
+def _date(dt: datetime | None) -> str:
+    return dt.strftime("%Y-%m-%d %H:%M UTC") if dt else "—"
+
+
+def _table(header: Sequence[str], rows: Iterable[Sequence[object]]) -> list[str]:
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    lines += ["| " + " | ".join(_cell(c) for c in row) + " |" for row in rows]
+    return lines
+
+
+def _short_list(items: Sequence[str], limit: int = 5) -> str:
+    shown = ", ".join(items[:limit])
+    return shown + (f" e mais {len(items) - limit}" if len(items) > limit else "")
+
+
+def _cvss(f: Finding) -> str:
+    best = f.risk.cvss
+    if best is None or best.score is None:
+        return "sem nota"
+    mark = " †" if severity_divergence(f.vulnerability.cvss) else ""
+    return f"{best.score:.1f} (v{best.version}, {best.source}){mark}"
+
+
+def _kev(f: Finding) -> str:
+    return {KevStatus.LISTED: "**Sim**", KevStatus.NOT_LISTED: "não consta"}.get(f.kev, "?")
+
+
+def _usage(f: Finding) -> str:
+    if f.usage is Usage.PROBABLE:
+        return "provável (" + ", ".join(f.usage_evidence[:2]) + ")"
+    if f.usage is Usage.NOT_FOUND:
+        return "import não encontrado" if f.package.direct else "não importado diretamente"
+    return "—"
+
+
+def _usage_summary(report: AuditReport) -> str | None:
+    affected = [f for f in report.findings if f.status is Status.AFFECTED]
+    if not affected or all(f.usage is Usage.UNKNOWN for f in affected):
+        return None
+    probable = {f.package.name for f in affected if f.usage is Usage.PROBABLE}
+    total = {f.package.name for f in affected}
+    return (
+        f"{len(probable)} de {_n(len(total), 'pacote afetado', 'pacotes afetados')} "
+        "importados no código" + (f" ({', '.join(sorted(probable))})" if probable else "")
+    )
+
+
+def _ids(f: Finding) -> str:
+    others = sorted(f.vulnerability.aliases)
+    return f.vulnerability.id + (f" ({', '.join(others)})" if others else "")
+
+
+def _code_summary(report: AuditReport) -> str:
+    counts = {lv: sum(i.severity is lv for i in report.code_issues) for lv in IssueLevel}
+    parts = [f"{lv.value.lower()}: {counts[lv]}" for lv in IssueLevel if counts[lv]]
+    return f"{len(report.code_issues)} (severidade: {', '.join(parts)})"
+
+
+def _exploitation(report: AuditReport) -> str:
+    relevant = [f for f in report.findings if f.status is Status.AFFECTED]
+    if any(f.kev is KevStatus.LISTED for f in relevant):
+        n = sum(f.kev is KevStatus.LISTED for f in relevant)
+        return f"**Sim**: {n} na CISA KEV"
+    if any(f.kev is KevStatus.UNKNOWN for f in relevant):
+        return "Indeterminada (KEV não consultada)"
+    if relevant:
+        return "Não localizada na CISA KEV"
+    return "—"
+
+
+class MarkdownReportWriter:
+    format = "md"
+
+    def render(self, report: AuditReport) -> str:
+        out: list[str] = [f"# Auditoria de dependências Python: {report.project}", ""]
+        out.append(f"Gerado por vulnerwise {__version__} em {_date(report.generated_at)}.")
+        if report.degraded:
+            failed = ", ".join(f"{s.name} ({s.state.value})" for s in report.sources if s.degraded)
+            out += [
+                "",
+                f"> **Modo degradado**: {failed}. A conclusão está limitada e não deve ser "
+                "lida como ausência de vulnerabilidades.",
+            ]
+        out += [""]
+        out += self._summary(report)
+        out += self._findings(report)
+        out += self._unresolved(report)
+        out += self._remediation(report)
+        out += self._code(report)
+        out += self._sources(report)
+        out += self._limitations(report)
+        return "\n".join(out).rstrip() + "\n"
+
+    # -- seções ------------------------------------------------------------------
+
+    def _summary(self, report: AuditReport) -> list[str]:
+        pk = report.packages
+        direct = sum(p.direct for p in pk)
+        by_pin = {k: sum(p.version.pin is k for p in pk) for k in PinKind}
+        affected = [f for f in report.findings if f.status is Status.AFFECTED]
+        indeterminate = [f for f in report.findings if f.status is Status.INDETERMINATE]
+        risk = report.overall
+        risk_txt = "Nenhuma vulnerabilidade confirmada" if risk is RiskLevel.NONE else risk.value
+        rows: list[tuple[str, str]] = [
+            ("Risco geral", f"**{risk_txt}**"),
+            (
+                "Dependências analisadas",
+                f"{len(pk)} ({_n(direct, 'direta', 'diretas')}, "
+                f"{_n(len(pk) - direct, 'transitiva', 'transitivas')}; "
+                f"{_n(by_pin[PinKind.PINNED], 'fixada', 'fixadas')}, "
+                f"{_n(by_pin[PinKind.FLOATING], 'flutuante', 'flutuantes')}, "
+                f"{_n(by_pin[PinKind.UNKNOWN], 'desconhecida', 'desconhecidas')})",
+            ),
+            (
+                "Vulnerabilidades confirmadas",
+                f"{len(affected)} em "
+                + _n(len({f.package.name for f in affected}), "pacote", "pacotes")
+                if affected
+                else "nenhuma confirmada",
+            ),
+            (
+                "Indeterminadas",
+                f"{len(indeterminate)} em versões fixadas; "
+                + _n(len(report.unresolved), "dependência", "dependências")
+                + " sem versão determinada",
+            ),
+            ("Exploração ativa conhecida", _exploitation(report)),
+            ("Fora do intervalo afetado", str(report.not_affected)),
+            *((("Uso provável no código", u),) if (u := _usage_summary(report)) else ()),
+            *(
+                (("Padrões inseguros no código", _code_summary(report)),)
+                if report.code_issues
+                else ()
+            ),
+            (
+                "Manifestos",
+                "; ".join(f"{m.source} ({m.kind}, {m.packages})" for m in report.manifests),
+            ),
+        ]
+        return ["## Resumo de risco", "", *_table(("Campo", "Resultado"), rows), ""]
+
+    def _findings(self, report: AuditReport) -> list[str]:
+        out = ["## Vulnerabilidades em versões fixadas", ""]
+        if not report.findings:
+            return [*out, "Nenhum achado nas versões fixadas.", ""]
+        header = ("#", "Risco", "Pacote", "Versão", "IDs", "CVSS", "KEV", "Corrigida em",
+                  "Status", "Uso", "Evidência")  # fmt: skip
+        rows = [
+            (
+                n,
+                f.risk.level.value,
+                f.package.name + ("" if f.package.direct else " (transitiva)"),
+                f.package.version.exact,
+                _ids(f),
+                _cvss(f),
+                _kev(f),
+                f.fixed_version or "sem correção publicada",
+                f.status.value,
+                _usage(f),
+                f.package.evidence,
+            )
+            for n, f in enumerate(report.findings, start=1)
+        ]
+        out += _table(header, rows)
+        if any(severity_divergence(f.vulnerability.cvss) for f in report.findings):
+            out += ["", "† As fontes divergem na severidade; foi adotada a maior nota."]
+        out += ["", "### Detalhes", ""]
+        for n, f in enumerate(report.findings[:MAX_DETAILS], start=1):
+            v = f.vulnerability
+            refs = [s.url for s in v.sources if s.url] + list(v.references[:2])
+            consulted = ", ".join(
+                dict.fromkeys(
+                    f"{s.name} em {_date(s.retrieved_at)}" + (" (cache)" if s.from_cache else "")
+                    for s in v.sources
+                )
+            )
+            out.append(f"{n}. **{v.id}** em {f.package.name} {f.package.version.exact}: "
+                       f"{_cell(v.summary) or 'sem resumo na fonte'}")  # fmt: skip
+            out.append(f"   - Avaliação: {f.reason}. Risco: {'; '.join(f.risk.reasons)}.")
+            if consulted:
+                out.append(f"   - Consultado: {consulted}.")
+            if refs:
+                out.append("   - Fontes: " + " · ".join(dict.fromkeys(refs)))
+        if len(report.findings) > MAX_DETAILS:
+            out.append(
+                f"\n… {len(report.findings) - MAX_DETAILS} achados omitidos; use --format json."
+            )
+        return [*out, ""]
+
+    def _unresolved(self, report: AuditReport) -> list[str]:
+        if not report.unresolved:
+            return []
+        out = [
+            "## Dependências sem versão determinada",
+            "",
+            "Resultado **indeterminado**: a faixa declarada (ou a falta de versão) admite "
+            "versões afetadas. Fixe a versão, gere um lock file ou informe `pip freeze`.",
+            "",
+        ]
+        header = ("Pacote", "Declaração", "Situação", "Advisories", "Maior CVSS", "Na KEV",
+                  "Piso sugerido", "Evidência")  # fmt: skip
+        rows = [
+            (
+                u.package.name,
+                u.package.version.spec or "sem versão",
+                u.reason,
+                len(u.findings),
+                f"{u.max_cvss:.1f}" if u.max_cvss is not None else "sem nota",
+                u.kev_count,
+                f">={u.suggested_floor}" if u.suggested_floor else "—",
+                u.package.evidence,
+            )
+            for u in report.unresolved
+        ]
+        return [*out, *_table(header, rows), ""]
+
+    def _remediation(self, report: AuditReport) -> list[str]:
+        ups = remediation.upgrades(report)
+        cmds = remediation.commands(report)
+        if not ups and not cmds:
+            return []
+        out = ["## Como corrigir", ""]
+        if ups:
+            rows = [
+                (
+                    u.package,
+                    u.current,
+                    f">={u.target}" if u.target else "sem correção publicada",
+                    _short_list(u.ids),
+                )
+                for u in ups
+            ]
+            out += [*_table(("Pacote", "Atual", "Atualizar para", "Corrige"), rows), ""]
+        no_fix = [u for u in ups if u.without_fix]
+        for u in no_fix:
+            out.append(
+                f"- {u.package}: sem versão corrigida publicada para {', '.join(u.without_fix)}; "
+                "acompanhe o advisory e avalie mitigação ou substituição."
+            )
+        if no_fix:
+            out.append("")
+        detected = remediation.detected_tools(report)
+        for tool in remediation.TOOLS:
+            if tool not in cmds:
+                continue
+            mark = " (detectado no projeto)" if tool in detected else ""
+            out += [f"**{tool}**{mark}:", "", "```bash", *cmds[tool], "```", ""]
+        out.append("Depois de atualizar, reexecute a auditoria para confirmar o resultado.")
+        return [*out, ""]
+
+    def _code(self, report: AuditReport) -> list[str]:
+        if not report.code_issues:
+            return []
+        shown = [i for i in report.code_issues if i.severity is not IssueLevel.LOW]
+        low = len(report.code_issues) - len(shown)
+        out = [
+            "## Padrões inseguros no código (Bandit)",
+            "",
+            "Análise estática independente das dependências: não altera o risco acima. "
+            "Cada ocorrência deve ser revisada; pode haver falsos positivos.",
+            "",
+        ]
+        if shown:
+            rows = [
+                (i.severity.value, i.confidence.value, f"{i.rule} {i.title}", i.text,
+                 f"CWE-{i.cwe}" if i.cwe else "—", i.evidence)
+                for i in shown[:MAX_CODE_ISSUES]
+            ]  # fmt: skip
+            out += _table(
+                ("Severidade", "Confiança", "Regra", "Descrição", "CWE", "Evidência"), rows
+            )
+            if len(shown) > MAX_CODE_ISSUES:
+                out.append(
+                    f"\n… mais {len(shown) - MAX_CODE_ISSUES} ocorrências (use --format json)."
+                )
+        if low:
+            out += ["", f"Mais {_n(low, 'ocorrência', 'ocorrências')} de severidade baixa "
+                    "(lista completa em --format json)."]  # fmt: skip
+        return [*out, ""]
+
+    def _sources(self, report: AuditReport) -> list[str]:
+        rows = [
+            (s.name, s.state.value, _date(s.retrieved_at), s.detail or "—", s.url or "—")
+            for s in report.sources
+        ]
+        out = ["## Fontes consultadas", ""]
+        if not rows:
+            return [*out, "Nenhuma fonte consultada (nenhuma dependência encontrada).", ""]
+        out += _table(("Fonte", "Situação", "Data da consulta", "Detalhe", "URL"), rows)
+        if any(s.state is SourceState.STALE for s in report.sources):
+            out += ["", "Fontes com cache expirado refletem a data da consulta original."]
+        return [*out, ""]
+
+    def _limitations(self, report: AuditReport) -> list[str]:
+        out = ["## Limitações e avisos", ""]
+        out += [f"- {text}" for text in LIMITATIONS]
+        warnings = list(report.warnings)
+        if warnings:
+            out += ["", "Avisos da leitura dos manifestos:", ""]
+            out += [f"- {_cell(w)}" for w in warnings[:MAX_WARNINGS]]
+            if len(warnings) > MAX_WARNINGS:
+                out.append(f"- … mais {len(warnings) - MAX_WARNINGS} avisos (use --format json).")
+        return [*out, ""]

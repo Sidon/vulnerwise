@@ -1,0 +1,6 @@
+# Subprojeto com lock: demonstra dependências transitivas e a precedência do lock.
+[project]
+name = "vulnerable-service"
+version = "0.1.0"
+requires-python = ">=3.8"
+dependencies = ["flask==2.0.1", "requests>=2.25"]

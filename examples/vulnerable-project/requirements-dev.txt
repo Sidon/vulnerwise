@@ -1,0 +1,3 @@
+-r requirements.txt
+# Faixa flutuante: deve aparecer como indeterminada, não como segura.
+pytest>=6

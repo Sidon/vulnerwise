@@ -1,0 +1,14 @@
+# comentário
+-r requirements-base.txt
+-c constraints.txt
+--index-url https://pypi.org/simple
+Django==3.2.5  # inline
+requests>=2.0 \
+    --hash=sha256:abc
+PyYAML ~= 5.3
+flask
+pkg @ https://example.org/pkg-1.0.tar.gz
+-e git+https://github.com/x/y.git#egg=ylib
+./local/path
+numpy==1.21.0; python_version < "3.10"
+invalid===

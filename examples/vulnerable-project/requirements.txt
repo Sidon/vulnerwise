@@ -1,0 +1,8 @@
+# Versões antigas, escolhidas por terem vulnerabilidades publicadas.
+# Projeto de teste manual do vulnerwise: NÃO instale estas dependências.
+PyYAML==5.3
+Jinja2==2.10
+requests==2.25.0
+urllib3==1.26.4
+Pillow==8.0.0
+Django==3.2.5

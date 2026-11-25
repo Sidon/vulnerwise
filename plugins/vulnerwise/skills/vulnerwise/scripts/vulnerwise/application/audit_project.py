@@ -1,0 +1,223 @@
+"""Caso de uso "auditar projeto": liga manifestos, fontes, enriquecimento e domínio."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from datetime import UTC, datetime
+
+from vulnerwise.application.resolve import resolve
+from vulnerwise.domain.aliases import merge
+from vulnerwise.domain.code_issue import CodeIssue
+from vulnerwise.domain.evaluation import evaluate
+from vulnerwise.domain.finding import Finding
+from vulnerwise.domain.package import Package, PinKind
+from vulnerwise.domain.report import (
+    AuditReport,
+    ManifestInfo,
+    SourceState,
+    SourceStatus,
+    UnresolvedPackage,
+)
+from vulnerwise.domain.status import KevStatus, Status, Usage
+from vulnerwise.domain.vulnerability import Vulnerability
+from vulnerwise.ports.manifest_reader import ManifestResult
+from vulnerwise.ports.vulnerability_source import (
+    CodeAnalyzer,
+    ExploitCatalog,
+    Query,
+    SeverityProvider,
+    UsageScanner,
+    VulnerabilitySource,
+)
+
+_USABLE = {SourceState.OK, SourceState.CACHED, SourceState.STALE, SourceState.PARTIAL}
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class AuditProject:
+    def __init__(
+        self,
+        sources: Sequence[VulnerabilitySource],
+        *,
+        kev: ExploitCatalog | None = None,
+        severity: SeverityProvider | None = None,
+        usage: UsageScanner | None = None,
+        code: CodeAnalyzer | None = None,
+        clock: Callable[[], datetime] = _now,
+    ) -> None:
+        self._sources = sources
+        self._kev = kev
+        self._severity = severity
+        self._usage = usage
+        self._code = code
+        self._clock = clock
+
+    def run(
+        self, project: str, manifests: Sequence[ManifestResult], warnings: Sequence[str] = ()
+    ) -> AuditReport:
+        all_warnings = list(warnings)
+        for m in manifests:
+            all_warnings.extend(m.warnings)
+        packages, resolve_warnings = resolve(manifests)
+        all_warnings.extend(resolve_warnings)
+
+        statuses: list[SourceStatus] = []
+        vulns = self._query_sources(packages, statuses)
+        findings = self._evaluate(packages, vulns)
+        findings = self._enrich_severity(findings, statuses)
+        findings = self._enrich_kev(findings, statuses)
+        findings = self._enrich_usage(findings, statuses)
+
+        main, unresolved, not_affected = self._split(findings)
+        code_issues: list[CodeIssue] = []
+        if self._code is not None:
+            code_status, code_issues = self._code.analyze()
+            statuses.append(code_status)
+        return AuditReport(
+            project=project,
+            generated_at=self._clock(),
+            manifests=tuple(
+                ManifestInfo(m.source, m.kind.value, len(m.packages)) for m in manifests
+            ),
+            packages=tuple(packages),
+            findings=tuple(sorted(main, key=Finding.sort_key)),
+            unresolved=tuple(unresolved),
+            sources=tuple(statuses),
+            warnings=tuple(dict.fromkeys(all_warnings)),
+            not_affected=not_affected,
+            code_issues=tuple(sorted(code_issues, key=CodeIssue.sort_key)),
+        )
+
+    # -- consulta --------------------------------------------------------------
+
+    def _query_sources(
+        self, packages: Sequence[Package], statuses: list[SourceStatus]
+    ) -> dict[str, list[Vulnerability]]:
+        queries = sorted(
+            {
+                Query(p.name, p.version.exact if p.version.pin is PinKind.PINNED else None)
+                for p in packages
+            }
+        )
+        found: list[Vulnerability] = []
+        for source in self._sources:
+            if not queries:
+                break
+            try:
+                result = source.query(queries)
+            except Exception as exc:  # uma fonte com defeito não derruba a auditoria
+                statuses.append(SourceStatus(source.name, SourceState.UNAVAILABLE, str(exc)))
+                continue
+            statuses.append(result.status)
+            found.extend(result.vulnerabilities)
+
+        by_pkg: dict[str, list[Vulnerability]] = defaultdict(list)
+        for v in merge(found):
+            by_pkg[v.package].append(v)
+        return by_pkg
+
+    @staticmethod
+    def _evaluate(
+        packages: Sequence[Package], vulns: dict[str, list[Vulnerability]]
+    ) -> list[Finding]:
+        return [evaluate(p, v) for p in packages for v in vulns.get(p.name, [])]
+
+    # -- enriquecimento --------------------------------------------------------
+
+    def _enrich_severity(
+        self, findings: list[Finding], statuses: list[SourceStatus]
+    ) -> list[Finding]:
+        """Busca CVSS no NVD apenas para achados relevantes que ainda não têm nota."""
+        if self._severity is None:
+            return findings
+        missing = {
+            cve
+            for f in findings
+            if f.status is not Status.NOT_AFFECTED
+            and f.package.version.pin is PinKind.PINNED
+            and not any(c.score is not None for c in f.vulnerability.cvss)
+            for cve in f.vulnerability.cve_ids
+        }
+        if not missing:
+            return findings
+        status, scores = self._severity.scores(missing)
+        statuses.append(status)
+        out: list[Finding] = []
+        for f in findings:
+            extra = [s for cve in f.vulnerability.cve_ids for s in scores.get(cve, [])]
+            if extra:
+                cvss = tuple(dict.fromkeys((*f.vulnerability.cvss, *extra)))
+                f = replace(f, vulnerability=replace(f.vulnerability, cvss=cvss))
+            out.append(f)
+        return out
+
+    def _enrich_kev(self, findings: list[Finding], statuses: list[SourceStatus]) -> list[Finding]:
+        if self._kev is None:
+            return findings
+        cves = {
+            c
+            for f in findings
+            if f.status is not Status.NOT_AFFECTED
+            for c in f.vulnerability.cve_ids
+        }
+        status, listed = self._kev.lookup(cves)
+        statuses.append(status)
+        if status.state not in _USABLE:
+            return findings
+        return [
+            replace(
+                f,
+                kev=KevStatus.LISTED
+                if listed.intersection(f.vulnerability.cve_ids)
+                else KevStatus.NOT_LISTED,
+            )
+            for f in findings
+        ]
+
+    def _enrich_usage(self, findings: list[Finding], statuses: list[SourceStatus]) -> list[Finding]:
+        if self._usage is None:
+            return findings
+        names = {f.package.name for f in findings if f.status is not Status.NOT_AFFECTED}
+        if not names:
+            return findings
+        status, evidence = self._usage.scan(names)
+        statuses.append(status)
+        out: list[Finding] = []
+        for f in findings:
+            if f.package.name in evidence:
+                ev = evidence[f.package.name]
+                f = replace(
+                    f, usage=Usage.PROBABLE if ev else Usage.NOT_FOUND, usage_evidence=tuple(ev)
+                )
+            out.append(f)
+        return out
+
+    # -- agrupamento -----------------------------------------------------------
+
+    @staticmethod
+    def _split(
+        findings: list[Finding],
+    ) -> tuple[list[Finding], list[UnresolvedPackage], int]:
+        """Separa achados de versões fixadas (tabela principal) dos de versões
+        flutuantes/desconhecidas, que são agrupados por dependência."""
+        main: list[Finding] = []
+        grouped: dict[Package, list[Finding]] = defaultdict(list)
+        not_affected = 0
+        for f in findings:
+            if f.status is Status.NOT_AFFECTED:
+                not_affected += 1
+            elif f.package.version.pin is PinKind.PINNED:
+                main.append(f)
+            else:
+                grouped[f.package].append(f)
+        unresolved = [
+            UnresolvedPackage(pkg, tuple(sorted(fs, key=Finding.sort_key)))
+            for pkg, fs in grouped.items()
+        ]
+        unresolved.sort(key=lambda u: (-(u.max_cvss or -1.0), -u.kev_count, u.package.name))
+        return main, unresolved, not_affected

@@ -1,0 +1,44 @@
+[[package]]
+name = "django"
+version = "3.2.5"
+description = ""
+optional = false
+python-versions = ">=3.6"
+groups = ["main"]
+files = []
+
+[[package]]
+name = "pytest"
+version = "7.0.0"
+description = ""
+optional = false
+python-versions = ">=3.7"
+groups = ["dev"]
+files = []
+
+[[package]]
+name = "sqlparse"
+version = "0.4.1"
+description = ""
+optional = false
+python-versions = ">=3.5"
+category = "main"
+files = []
+
+[[package]]
+name = "mylib"
+version = "0.1.0"
+description = ""
+optional = false
+python-versions = "*"
+groups = ["main"]
+files = []
+
+[package.source]
+type = "git"
+url = "https://example.org/mylib.git"
+reference = "main"
+resolved_reference = "abc"
+
+[metadata]
+lock-version = "2.1"

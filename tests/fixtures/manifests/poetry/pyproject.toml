@@ -1,0 +1,14 @@
+[tool.poetry]
+name = "demo"
+version = "0.1.0"
+
+[tool.poetry.dependencies]
+python = "^3.11"
+django = "^3.2"
+requests = "2.25.0"
+pyyaml = { version = "~5.3", extras = ["x"] }
+mylib = { git = "https://example.org/mylib.git" }
+weird = ">=1.0 || <0.5"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "*"

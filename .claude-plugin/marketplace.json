@@ -1,0 +1,12 @@
+{
+  "name": "vulnerwise",
+  "owner": { "name": "Sidon Duarte", "url": "https://github.com/Sidon" },
+  "description": "Marketplace for the vulnerwise Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "vulnerwise",
+      "source": "./plugins/vulnerwise",
+      "description": "Evidence-based audit of known vulnerabilities in project dependencies."
+    }
+  ]
+}
