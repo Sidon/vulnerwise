@@ -174,7 +174,7 @@ def test_report_shows_usage_and_code_issues(project: Path) -> None:
         "| Uso provável no código | 1 de 2 pacotes afetados importados no código (pyyaml) |" in md
     )
     assert "provável (app.py:1, pkg/views.py:1)" in md
-    assert "não importado diretamente" in md  # urllib3 transitiva
+    assert "não importado diretamente" in md  # urllib3 is transitive
     assert "## Padrões inseguros no código (Bandit)" in md
     assert "B602 subprocess_popen_with_shell_equals_true" in md
     assert "Mais 3 ocorrências de severidade baixa" in md

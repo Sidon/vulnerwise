@@ -93,7 +93,7 @@ class AuditProject:
             code_issues=tuple(sorted(code_issues, key=CodeIssue.sort_key)),
         )
 
-    # -- consulta --------------------------------------------------------------
+    # -- query -----------------------------------------------------------------
 
     def _query_sources(
         self, packages: Sequence[Package], statuses: list[SourceStatus]
@@ -127,7 +127,7 @@ class AuditProject:
     ) -> list[Finding]:
         return [evaluate(p, v) for p in packages for v in vulns.get(p.name, [])]
 
-    # -- enriquecimento --------------------------------------------------------
+    # -- enrichment ------------------------------------------------------------
 
     def _enrich_severity(
         self, findings: list[Finding], statuses: list[SourceStatus]
@@ -197,7 +197,7 @@ class AuditProject:
             out.append(f)
         return out
 
-    # -- agrupamento -----------------------------------------------------------
+    # -- grouping --------------------------------------------------------------
 
     @staticmethod
     def _split(

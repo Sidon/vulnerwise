@@ -1,4 +1,4 @@
-"""pyproject.toml: PEP 621, PEP 735 (dependency-groups), uv e Poetry."""
+"""pyproject.toml: PEP 621, PEP 735 (dependency-groups), uv and Poetry."""
 
 from __future__ import annotations
 

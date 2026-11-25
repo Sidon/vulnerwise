@@ -140,7 +140,7 @@ def test_one_failing_source_does_not_hide_others() -> None:
         FakeSource("pip-audit", error=RuntimeError("x")), FakeSource(vulns=[DJANGO_VULN])
     ).run("demo", [REQS])
     assert len(report.findings) == 1
-    assert report.overall is RiskLevel.CRITICAL  # achado confirmado prevalece
+    assert report.overall is RiskLevel.CRITICAL  # a confirmed finding wins
 
 
 def test_queries_use_version_only_when_pinned() -> None:

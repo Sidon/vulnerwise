@@ -118,7 +118,7 @@ class OsvSource:
         self._vuln_ttl = vuln_ttl  # the key includes `modified`: any change invalidates it
         self._workers = workers
 
-    # -- etapa 1: IDs por consulta -----------------------------------------------
+    # -- step 1: IDs per query ---------------------------------------------------
 
     def _ids(self, queries: Sequence[Query]) -> dict[Query, Fetched]:
         out: dict[Query, Fetched] = {}
@@ -173,7 +173,7 @@ class OsvSource:
     def _qkey(q: Query) -> str:
         return f"osv:query:{q.name}:{q.version or '*'}"
 
-    # -- etapa 2: registros completos ------------------------------------------
+    # -- step 2: full records --------------------------------------------------
 
     def _detail(self, vid: str, modified: str) -> Fetched:
         return self._fetcher.fetch(

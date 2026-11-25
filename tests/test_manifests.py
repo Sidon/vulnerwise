@@ -35,7 +35,7 @@ def test_requirements_parsing() -> None:
     assert pk["requests"].line == 6
     assert pk["pyyaml"].version.spec == "~=5.3"
     assert pk["flask"].version.pin is PinKind.UNKNOWN
-    assert pk["pkg"].version.pin is PinKind.UNKNOWN  # URL direta
+    assert pk["pkg"].version.pin is PinKind.UNKNOWN  # direct URL
     assert pk["ylib"].version.pin is PinKind.UNKNOWN  # editable
     assert pk["numpy"].version.exact == "1.21.0"  # a marker does not prevent reading
     # -r include, with evidence in the source file and no infinite loop
@@ -147,7 +147,7 @@ def test_poetry_lock() -> None:
     assert pk["django"].line == 2
     assert pk["django"].group is None
     assert pk["pytest"].group == "dev"
-    assert pk["sqlparse"].group is None  # formato antigo: category = "main"
+    assert pk["sqlparse"].group is None  # old format: category = "main"
     assert pk["mylib"].version.pin is PinKind.UNKNOWN  # git
 
 
@@ -157,7 +157,7 @@ def test_uv_lock_marks_direct_and_skips_project() -> None:
     pk = by_name(res.packages)
     assert "demo" not in pk
     assert pk["requests"].direct and pk["pyyaml"].direct and pk["pytest"].direct
-    assert not pk["urllib3"].direct  # transitiva
+    assert not pk["urllib3"].direct  # transitive
     assert pk["urllib3"].version.exact == "1.26.4"
     assert pk["mylib"].version.pin is PinKind.UNKNOWN
 
@@ -213,7 +213,7 @@ def test_setup_py_resolves_module_level_list() -> None:
     assert pk["pillow"].version.pin is PinKind.FLOATING
 
 
-# --- descoberta -------------------------------------------------------------
+# --- discovery --------------------------------------------------------------
 
 
 def test_discover_skips_virtualenvs_and_vendor_dirs() -> None:

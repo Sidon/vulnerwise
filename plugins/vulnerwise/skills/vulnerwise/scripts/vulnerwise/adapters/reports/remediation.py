@@ -92,11 +92,23 @@ def detected_tools(report: AuditReport) -> list[str]:
     return found
 
 
+def _merged_specs(report: AuditReport) -> list[tuple[str, str, bool]]:
+    """One (name, spec, direct) per package: the same package can appear at several
+    versions (one per subproject); keep the highest target, direct if any is direct."""
+    wanted: dict[str, tuple[str, bool]] = {}
+    entries = [(u.package, u.target, u.direct) for u in upgrades(report) if u.target]
+    entries += [(f.package, f.floor, f.direct) for f in floors(report)]
+    for name, version, direct in entries:
+        if name in wanted:
+            previous, was_direct = wanted[name]
+            version = _max_version([previous, version]) or previous
+            direct = direct or was_direct
+        wanted[name] = (version, direct)
+    return [(name, f"{name}>={version}", direct) for name, (version, direct) in wanted.items()]
+
+
 def commands(report: AuditReport) -> dict[str, list[str]]:
-    specs: list[tuple[str, str, bool]] = [
-        (u.package, u.spec, u.direct) for u in upgrades(report) if u.target
-    ]
-    specs += [(f.package, f.spec, f.direct) for f in floors(report)]
+    specs = _merged_specs(report)
     if not specs:
         return {}
 

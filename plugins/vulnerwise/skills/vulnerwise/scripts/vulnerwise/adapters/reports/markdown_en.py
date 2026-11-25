@@ -48,6 +48,11 @@ def _table(header: Sequence[str], rows: Iterable[Sequence[object]]) -> list[str]
     return lines
 
 
+def _short_list(items: Sequence[str], limit: int = 5) -> str:
+    shown = ", ".join(items[:limit])
+    return shown + (f" and {len(items) - limit} more" if len(items) > limit else "")
+
+
 def _cvss(finding: Finding) -> str:
     best = finding.risk.cvss
     if best is None or best.score is None:
@@ -138,7 +143,8 @@ class MarkdownEnglishReportWriter:
             (
                 "Indeterminate",
                 f"{len(indeterminate)} in pinned versions; "
-                f"{len(report.unresolved)} dependencies with no determined version",
+                + _n(len(report.unresolved), "dependency", "dependencies")
+                + " with no determined version",
             ),
         ]
         relevant = [finding for finding in report.findings if finding.status is Status.AFFECTED]
@@ -292,7 +298,7 @@ class MarkdownEnglishReportWriter:
                     item.package,
                     item.current,
                     f">={item.target}" if item.target else "no published fix",
-                    ", ".join(item.ids),
+                    _short_list(item.ids),
                 )
                 for item in upgrades
             ]
@@ -304,6 +310,8 @@ class MarkdownEnglishReportWriter:
                 f"{', '.join(item.without_fix)}; monitor the advisory and consider "
                 "mitigation or replacement."
             )
+        if no_fix:
+            out.append("")
         detected = remediation.detected_tools(report)
         for tool in remediation.TOOLS:
             if tool in commands:

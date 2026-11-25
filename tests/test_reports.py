@@ -57,7 +57,7 @@ def report(kev: FakeKev | None = None, state: SourceState = SourceState.OK) -> A
 def test_remediation_targets_and_commands() -> None:
     r = report()
     ups = {u.package: u for u in remediation.upgrades(r)}
-    assert ups["pyyaml"].target == "5.4"  # maior entre 5.3.1 e 5.4
+    assert ups["pyyaml"].target == "5.4"  # highest of 5.3.1 and 5.4
     assert ups["urllib3"].target is None
     assert ups["urllib3"].without_fix == ("CVE-2099-1",)
     cmds = remediation.commands(r)
@@ -69,7 +69,7 @@ def test_remediation_targets_and_commands() -> None:
 
 def test_transitive_commands() -> None:
     r = report()
-    object.__setattr__(r.findings[0].package, "direct", False)  # simula pyyaml transitiva
+    object.__setattr__(r.findings[0].package, "direct", False)  # pretend pyyaml is transitive
     cmds = remediation.commands(r)
     assert 'uv lock --upgrade-package "pyyaml>=5.4"' in cmds["uv"]
     assert any(c.startswith("poetry update pyyaml") for c in cmds["poetry"])
@@ -83,9 +83,9 @@ def test_markdown_sections_and_order() -> None:
         assert section in md
     assert "| Risco geral | **Crítico** |" in md
     assert "**Sim**: 1 na CISA KEV" in md
-    # KEV primeiro, depois CVSS
+    # KEV first, then CVSS
     assert md.index("CVE-2020-14343") < md.index("CVE-2020-1747") < md.index("CVE-2099-1")
-    assert "Code execution \\| yaml" in md  # pipe escapado
+    assert "Code execution \\| yaml" in md  # escaped pipe
     assert "sem correção publicada" in md
     assert "**uv** (detectado no projeto)" in md
     assert "Ausência de resultado não prova ausência" in md
@@ -157,3 +157,40 @@ def test_english_clean_report_never_says_safe() -> None:
     md = MarkdownEnglishReportWriter().render(clean)
     assert "**No confirmed vulnerability**" in md
     assert "safe" not in md.lower()
+
+
+def test_commands_list_each_package_once() -> None:
+    root = ManifestResult(
+        "requirements.txt",
+        ManifestKind.DECLARED,
+        [Package("pyyaml", Version.from_spec("==5.3"), "requirements.txt", direct=True)],
+    )
+    service = ManifestResult(
+        "service/uv.lock",
+        ManifestKind.LOCK,
+        [Package("pyyaml", Version.locked("5.4"), "service/uv.lock", direct=False)],
+    )
+    vulns = [*VULNS, vuln("CVE-2099-2", "pyyaml", AffectedRange("5.4", "6.0"), cvss=(V53,))]
+    r = AuditProject([FakeSource(vulns=vulns)], kev=FakeKev(), clock=lambda: NOW).run(
+        "demo", [root, service]
+    )
+    assert {u.current for u in remediation.upgrades(r)} == {"5.3", "5.4"}
+    cmds = remediation.commands(r)
+    assert cmds["pip"] == ['pip install --upgrade "pyyaml>=6.0"']
+    assert cmds["uv"] == ['uv add "pyyaml>=6.0"']
+
+
+def test_english_remediation_is_readable() -> None:
+    ids = [f"CVE-2099-{n}" for n in range(10, 17)]
+    vulns = [vuln(i, "pyyaml", AffectedRange(None, "5.4"), cvss=(V53,)) for i in ids]
+    vulns.append(vuln("CVE-2099-99", "pyyaml", AffectedRange(None), cvss=(V53,)))
+    lock = ManifestResult(
+        "uv.lock", ManifestKind.LOCK, [Package("pyyaml", Version.locked("5.3"), "uv.lock")]
+    )
+    md = MarkdownEnglishReportWriter().render(
+        AuditProject([FakeSource(vulns=vulns)], kev=FakeKev(), clock=lambda: NOW).run(
+            "demo", [lock]
+        )
+    )
+    assert "and 3 more" in md
+    assert "replacement.\n\n**pip**" in md
