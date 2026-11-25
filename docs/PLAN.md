@@ -19,10 +19,11 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Proposal and CLAUDE.md | Done, commit `5b3d612` |
 | Stage 2 (English default) | Done, commits `f13a6b3` (2a), `379c8b6` (2b), `de20ce7` (2c), `58ed7a4` (2d) |
 | Execution plan | Commit `db47b6d` |
-| Tests | 179 pass |
+| Stage 3 (README) | Done; see stage 3 below for the commits |
+| Tests | 181 pass |
 | Remote / push | None yet. Only in stage 6 |
 
-Next: stage 3 (README).
+Next: stage 4 (EPSS).
 
 ## v0.1: Python, publish-ready
 
@@ -46,7 +47,14 @@ Split into four small commits so each diff stays reviewable.
 
 Done when: the guard test passes, `--lang pt-BR` tests still pass, `grep` for Portuguese markers in `plugins/` finds only `markdown_pt.py`.
 
-### Stage 3: README
+### Stage 3: README ✅
+
+Done on 2026-11-25. Every CLI command and exit code in the READMEs was run (online, cached, offline, stdin freeze, missing path, floating-only project), and the local-clone install was verified in an isolated config. The GitHub install (`Sidon/vulnerwise`) can only be verified after stage 6.
+
+The real run on the example project exposed two report problems, fixed in their own commit before the README: duplicate specs in the fix commands, and gaps in the English writer (long Fixes column, missing blank line, plurals).
+
+Known issue left for later: fix commands mix subprojects. A package that is direct in one directory and transitive in another gets a single `uv add`/`poetry add`, and the commands do not say which directory to run them in. Per-directory commands belong with the v0.2 remediation work.
+
 
 - `README.md` (English) and `README.pt-BR.md`, each linking to the other.
 - Sections: what it is and what it is not (one paragraph, positioning from PROPOSAL.md); install (`claude plugin marketplace add` + `install`); usage from Claude Code (example prompts) and from the CLI; sample output excerpt from `examples/vulnerable-project`; exit codes table; offline mode and cache; `NVD_API_KEY`; supported manifests; limitations; license.
@@ -90,6 +98,7 @@ Only after explicit approval, since it is outward-facing:
 2. Confirm CI is green.
 3. Tag `v0.1.0`, create the release with the CHANGELOG entry.
 4. In a clean config, install from GitHub (not from the local path) and run an audit on `examples/vulnerable-project`.
+5. Check that the README install commands (`Sidon/vulnerwise`, both `/plugin` and `claude plugin` forms) work as written, in both READMEs.
 
 Done when: step 4 works from a fresh `CLAUDE_CONFIG_DIR`.
 

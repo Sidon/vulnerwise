@@ -1,0 +1,157 @@
+# vulnerwise
+
+[English](README.md)
+
+Plugin do Claude Code que responde uma pergunta sobre um projeto Python: **quais dependências têm vulnerabilidades conhecidas, qual o risco de cada uma e o que exatamente devo mudar?**
+
+A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida e indicação de exploração vem de uma fonte identificada, com a data da consulta. Quando não é possível saber algo, o relatório diz isso:
+
+- uma restrição flutuante como `requests>=2.0` fica **indeterminada** se a faixa admitir uma versão afetada, nunca "segura";
+- uma CVE fora da CISA KEV "não consta no catálogo", o que não quer dizer "não explorada";
+- se uma fonte obrigatória falhar, o relatório fica marcado como **degradado** e a conclusão é limitada.
+
+O vulnerwise não tenta cobrir todos os formatos de lockfile; o [osv-scanner](https://github.com/google/osv-scanner) já faz isso. Ele é a camada que transforma dados de vulnerabilidade numa resposta que um agente pode dar sem exagerar. Objetivos e design em [docs/PROPOSAL.md](docs/PROPOSAL.md) (em inglês).
+
+Estado: v0.1, só Python. npm, Cargo, Go e SBOMs CycloneDX estão no [roadmap](docs/PROPOSAL.md#roadmap).
+
+## Instalação
+
+Requisitos: [Claude Code](https://claude.com/claude-code) e [uv](https://docs.astral.sh/uv/) (ou Python 3.11+ com `packaging`). Não precisa de conta nem de chave de API.
+
+No Claude Code:
+
+```
+/plugin marketplace add Sidon/vulnerwise
+/plugin install vulnerwise@vulnerwise
+```
+
+Pelo terminal:
+
+```bash
+claude plugin marketplace add Sidon/vulnerwise
+claude plugin install vulnerwise@vulnerwise
+```
+
+Para instalar a partir de um clone local, passe o caminho absoluto: `claude plugin marketplace add /caminho/para/vulnerwise`.
+
+## Uso no Claude Code
+
+Peça com as suas palavras, em qualquer idioma. Por exemplo:
+
+- "Minhas dependências têm vulnerabilidades conhecidas?"
+- "Audite `services/api/requirements.txt` e diga o que atualizar."
+- "Esta é a saída do meu `pip freeze`. Tem algo afetado?"
+- "Faça a auditoria offline."
+- "Procure também padrões inseguros no código com o Bandit."
+
+O Claude roda a CLI, lê o relatório inteiro e responde com o resumo de risco, os achados mais graves, as dependências indeterminadas, os comandos de atualização para o seu gerenciador de pacotes e as fontes com suas datas. Ele propõe as atualizações, mas só as aplica se você confirmar.
+
+Para receber o relatório Markdown em português, peça explicitamente; a CLI usa `--lang pt-BR`. Os rótulos ficam em português, mas os motivos da avaliação e os avisos continuam em inglês.
+
+## Uso direto da CLI
+
+A CLI precisa só da biblioteca padrão e do `packaging`. A partir de um clone deste repositório:
+
+```bash
+PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --python ">=3.11" \
+  --with "packaging>=23" python -m vulnerwise audit caminho/do/projeto
+```
+
+| Opção | Efeito |
+|---|---|
+| `path` | Diretório do projeto ou um manifesto (padrão: `.`) |
+| `--format md\|json` | Markdown (padrão) ou JSON |
+| `--lang en\|pt-BR` | Idioma do relatório Markdown (padrão: `en`) |
+| `-o ARQUIVO` | Grava o relatório num arquivo em vez da saída padrão |
+| `--freeze-file ARQUIVO` | Audita a saída do `pip freeze`; `-` lê da entrada padrão |
+| `--offline` | Não acessa a rede; usa só o cache |
+| `--no-nvd` | Não consulta o NVD para notas CVSS ausentes |
+| `--no-pip-audit` | Não roda o pip-audit, mesmo se estiver instalado |
+| `--no-usage` | Não procura imports no código |
+| `--bandit` | Roda o Bandit no código, se estiver instalado |
+| `--cache-dir DIR` | Diretório do cache (padrão: `~/.cache/vulnerwise`) |
+
+### Códigos de saída
+
+| Código | Significado |
+|---|---|
+| 0 | Nenhuma vulnerabilidade confirmada, e a análise está completa |
+| 1 | Pelo menos uma dependência afetada |
+| 2 | Erro de uso: caminho inexistente ou nenhum manifesto |
+| 3 | Nada confirmado, mas o resultado está incompleto (versões indeterminadas ou fonte degradada) |
+
+O código 3 é proposital: na CI, trate-o como "não comprovado limpo", e não como sucesso.
+
+## Exemplo
+
+Trecho de uma execução real em [examples/vulnerable-project](examples/vulnerable-project) em 2026-11-25 (código de saída 1), com o relatório padrão em inglês. Os números mudam conforme as fontes são atualizadas.
+
+```markdown
+| Field | Result |
+|---|---|
+| Overall risk | **Critical** |
+| Dependencies analyzed | 19 (9 direct; 10 transitive; 18 pinned, 1 floating, 0 unknown) |
+| Confirmed vulnerabilities | 166 in 10 packages |
+| Indeterminate | 0 in pinned versions; 1 dependency with no determined version |
+| Known active exploitation | **Yes**: 1 in CISA KEV |
+| Probable code usage | flask, jinja2, pillow, pyyaml, requests |
+```
+
+```markdown
+| # | Risk | Package | Version | IDs | CVSS | KEV | Fixed in | Status | Usage | Evidence |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Critical | pillow | 8.0.0 | CVE-2023-4863 (… GHSA-j7hp-h8jx-5ppr …) | 8.8 (v3.1, OSV.dev (GHSA)) | **Yes** | 10.0.1 | affected | probable (app.py:13) | requirements.txt:7 |
+| 2 | Critical | pillow | 8.0.0 | CVE-2021-25289 (… GHSA-57h3-9rgr-c24m …) | 9.8 (v3.1, OSV.dev (GHSA)) | not listed | 8.1.1 | affected | probable (app.py:13) | requirements.txt:7 |
+```
+
+O relatório completo continua com todos os achados e seus detalhes, as dependências cuja versão não pôde ser determinada (aqui, `pytest>=6`, com um piso sugerido), uma tabela de correção com comandos para pip, poetry e uv, as fontes consultadas com suas datas e as limitações.
+
+## O que é lido
+
+- `requirements*.txt`, incluindo inclusões `-r` (arquivos de restrição `-c` geram aviso, mas não são auditados)
+- `pyproject.toml`: PEP 621, grupos de dependência da PEP 735, Poetry e uv
+- `poetry.lock`, `uv.lock`, `Pipfile.lock`
+- `setup.cfg` e `setup.py`, este lido estaticamente com `ast` (nunca executado)
+- saída do `pip freeze`
+
+Em cada diretório, o `pip freeze` prevalece sobre o lock file, que prevalece sobre as declarações. Ambientes virtuais e diretórios de build são ignorados.
+
+## Fontes, cache e modo offline
+
+| Fonte | Para quê | Obrigatória |
+|---|---|---|
+| [OSV.dev](https://osv.dev) | Advisories (inclui os da PyPA e do GitHub) | sim |
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Exploração ativa conhecida | sim |
+| [NVD](https://nvd.nist.gov) | CVSS quando o OSV não traz nota utilizável | não |
+| pip-audit, Bandit | Verificações extras, só se estiverem instalados | não |
+
+As respostas ficam em cache (consultas ao OSV por 6 h, registros do OSV por 7 dias, KEV e NVD por 24 h). Se a rede falhar, é usado o cache vencido e o relatório fica marcado como degradado. Dados do cache mantêm a data da consulta original.
+
+`--offline` usa só o cache. Para prepará-lo, rode a mesma auditoria uma vez com rede; sem cache, a execução offline sai degradada e com código 3.
+
+Sem chave, o NVD aceita 5 requisições a cada 30 s, então a CLI consulta no máximo 10 CVEs por execução. Defina `NVD_API_KEY` ([peça uma](https://nvd.nist.gov/developers/request-an-api-key)) para subir esse limite para 100.
+
+## Limitações
+
+- Só PyPI. Pacotes do sistema, imagens de contêiner e outros índices não são avaliados.
+- Sem lock file nem `pip freeze`, as dependências transitivas não são conhecidas.
+- Marcadores de ambiente não são avaliados: a dependência é auditada mesmo que não se aplique à sua plataforma.
+- "Uso provável" significa que o pacote é importado. Não prova que o código vulnerável é alcançável, e nunca altera o nível de risco.
+- A versão corrigida sugerida não é verificada contra advisories que não afetam a versão atual. Rode a auditoria de novo depois de atualizar.
+
+A lista completa está em [reference/limitations.md](plugins/vulnerwise/skills/vulnerwise/reference/limitations.md) e os campos do relatório em [reference/report.md](plugins/vulnerwise/skills/vulnerwise/reference/report.md) (em inglês).
+
+## Desenvolvimento
+
+```bash
+uv run pytest                                        # offline; usa respostas reais gravadas
+uv run ruff check . && uv run ruff format --check .
+uv run mypy                                          # strict
+claude plugin validate .
+```
+
+Só `plugins/vulnerwise/` é instalado; testes, exemplos e ferramentas ficam fora dele. O [CLAUDE.md](CLAUDE.md) traz as regras de estrutura e comportamento, e o [docs/PLAN.md](docs/PLAN.md) o plano atual.
+
+## Licença
+
+[MIT](LICENSE)

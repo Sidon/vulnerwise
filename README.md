@@ -1,9 +1,156 @@
 # vulnerwise
 
-> Work in progress (v0.1). Full documentation is coming in the next steps.
+[Português (Brasil)](README.pt-BR.md)
 
-A Claude Code plugin that audits known vulnerabilities in project dependencies and reports them with evidence: every ID, CVSS score, fixed version and KEV status comes from a cited source with its query date, floating versions are reported as indeterminate instead of safe, and offline runs say so.
+A Claude Code plugin that answers one question about a Python project: **which dependencies have known vulnerabilities, how risky are they, and what exactly should I change?**
 
-Currently supports Python projects. License: MIT.
+It answers with evidence. Every ID, CVSS score, fixed version and exploitation flag comes from a named source with its query date. When it cannot know something, the report says so:
 
-See [docs/PROPOSAL.md](docs/PROPOSAL.md) for the goals, design decisions and roadmap.
+- a floating constraint such as `requests>=2.0` is **indeterminate** if the range allows an affected version, never "safe";
+- a CVE missing from CISA KEV is "not in the catalog", not "not exploited";
+- if a required source fails, the report is marked **degraded** and its conclusion is limited.
+
+vulnerwise does not try to cover every lockfile format; [osv-scanner](https://github.com/google/osv-scanner) already does that. It is the layer that turns vulnerability data into an answer an agent can give without overstating it. See [docs/PROPOSAL.md](docs/PROPOSAL.md) for the goals and design.
+
+Status: v0.1, Python only. npm, Cargo, Go and CycloneDX SBOMs are on the [roadmap](docs/PROPOSAL.md#roadmap).
+
+## Install
+
+Requirements: [Claude Code](https://claude.com/claude-code) and [uv](https://docs.astral.sh/uv/) (or Python 3.11+ with `packaging`). No account or API key is needed.
+
+In Claude Code:
+
+```
+/plugin marketplace add Sidon/vulnerwise
+/plugin install vulnerwise@vulnerwise
+```
+
+From a shell:
+
+```bash
+claude plugin marketplace add Sidon/vulnerwise
+claude plugin install vulnerwise@vulnerwise
+```
+
+To install from a local clone, give the marketplace an absolute path: `claude plugin marketplace add /path/to/vulnerwise`.
+
+## Use it from Claude Code
+
+Ask in your own words, in any language. For example:
+
+- "Do my dependencies have known vulnerabilities?"
+- "Audit `services/api/requirements.txt` and tell me what to upgrade."
+- "Here is my `pip freeze` output. Is anything affected?"
+- "Audit this project offline."
+- "Also look for unsafe code patterns with Bandit."
+
+Claude runs the CLI, reads the full report, and replies with the risk summary, the most severe findings, the indeterminate dependencies, the upgrade commands for your package manager, and the sources with their dates. It proposes upgrades but only applies them if you confirm.
+
+## Use the CLI directly
+
+The CLI needs only the standard library and `packaging`. From a clone of this repository:
+
+```bash
+PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --python ">=3.11" \
+  --with "packaging>=23" python -m vulnerwise audit path/to/project
+```
+
+| Option | Effect |
+|---|---|
+| `path` | Project directory or a single manifest (default: `.`) |
+| `--format md\|json` | Markdown (default) or JSON |
+| `--lang en\|pt-BR` | Language of the Markdown report (default: `en`) |
+| `-o FILE` | Write the report to a file instead of stdout |
+| `--freeze-file FILE` | Audit `pip freeze` output; `-` reads stdin |
+| `--offline` | Never touch the network; use the cache only |
+| `--no-nvd` | Do not query NVD for missing CVSS scores |
+| `--no-pip-audit` | Do not run pip-audit even if it is installed |
+| `--no-usage` | Do not scan the code for imports |
+| `--bandit` | Run Bandit on the code, if it is installed |
+| `--cache-dir DIR` | Cache directory (default: `~/.cache/vulnerwise`) |
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No confirmed vulnerability, and the analysis is complete |
+| 1 | At least one affected dependency |
+| 2 | Usage error: path not found, or no manifest |
+| 3 | Nothing confirmed, but the result is incomplete (indeterminate versions or a degraded source) |
+
+Code 3 is deliberate: in CI, treat it as "not proven clean", not as success.
+
+## Example
+
+Excerpt from a real run on [examples/vulnerable-project](examples/vulnerable-project) on 2026-11-25 (exit code 1). The numbers change as the sources are updated.
+
+```markdown
+| Field | Result |
+|---|---|
+| Overall risk | **Critical** |
+| Dependencies analyzed | 19 (9 direct; 10 transitive; 18 pinned, 1 floating, 0 unknown) |
+| Confirmed vulnerabilities | 166 in 10 packages |
+| Indeterminate | 0 in pinned versions; 1 dependency with no determined version |
+| Known active exploitation | **Yes**: 1 in CISA KEV |
+| Probable code usage | flask, jinja2, pillow, pyyaml, requests |
+```
+
+```markdown
+| # | Risk | Package | Version | IDs | CVSS | KEV | Fixed in | Status | Usage | Evidence |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Critical | pillow | 8.0.0 | CVE-2023-4863 (… GHSA-j7hp-h8jx-5ppr …) | 8.8 (v3.1, OSV.dev (GHSA)) | **Yes** | 10.0.1 | affected | probable (app.py:13) | requirements.txt:7 |
+| 2 | Critical | pillow | 8.0.0 | CVE-2021-25289 (… GHSA-57h3-9rgr-c24m …) | 9.8 (v3.1, OSV.dev (GHSA)) | not listed | 8.1.1 | affected | probable (app.py:13) | requirements.txt:7 |
+```
+
+The full report continues with every finding and its details, the dependencies whose version could not be determined (here `pytest>=6`, with a suggested lower bound), a remediation table with pip, poetry and uv commands, the sources consulted with their dates, and the limitations.
+
+## What it reads
+
+- `requirements*.txt`, including `-r` includes (`-c` constraints files are reported, not audited)
+- `pyproject.toml`: PEP 621, PEP 735 dependency groups, Poetry and uv
+- `poetry.lock`, `uv.lock`, `Pipfile.lock`
+- `setup.cfg`, and `setup.py` read statically with `ast` (never executed)
+- `pip freeze` output
+
+Within each directory, `pip freeze` takes precedence over a lock file, which takes precedence over declarations. Virtualenvs and build directories are skipped.
+
+## Sources, cache and offline mode
+
+| Source | Used for | Required |
+|---|---|---|
+| [OSV.dev](https://osv.dev) | Advisories (includes PyPA and GitHub advisories) | yes |
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known active exploitation | yes |
+| [NVD](https://nvd.nist.gov) | CVSS when OSV has no usable score | no |
+| pip-audit, Bandit | Extra checks, only if installed | no |
+
+Responses are cached (OSV queries 6 h, OSV records 7 days, KEV and NVD 24 h). When the network fails, a stale cache entry is used and the report is marked degraded. Cached data keeps its original query date.
+
+`--offline` uses the cache only. Run the same audit once with network access to prepare it; with no cache, an offline run is degraded and exits with code 3.
+
+NVD allows 5 requests per 30 s without a key, so the CLI looks up at most 10 CVEs per run. Set `NVD_API_KEY` ([request one](https://nvd.nist.gov/developers/request-an-api-key)) to raise that to 100.
+
+## Limitations
+
+- PyPI only. System packages, container images and other indexes are not evaluated.
+- Without a lock file or `pip freeze`, transitive dependencies are unknown.
+- Environment markers are not evaluated: a dependency is audited even if it does not apply to your platform.
+- "Probable usage" means the package is imported. It is not evidence that the vulnerable code is reachable, and it never changes the risk level.
+- The suggested fixed version is not checked against advisories that do not affect your current version. Re-run the audit after upgrading.
+- Evaluation reasons and warnings are in English in every report language.
+
+The full list is in [reference/limitations.md](plugins/vulnerwise/skills/vulnerwise/reference/limitations.md). The report fields are described in [reference/report.md](plugins/vulnerwise/skills/vulnerwise/reference/report.md).
+
+## Development
+
+```bash
+uv run pytest                                        # offline; uses recorded API responses
+uv run ruff check . && uv run ruff format --check .
+uv run mypy                                          # strict
+claude plugin validate .
+```
+
+Only `plugins/vulnerwise/` is installed; tests, examples and tooling stay outside it. [CLAUDE.md](CLAUDE.md) has the layout and behaviour rules, and [docs/PLAN.md](docs/PLAN.md) the current plan.
+
+## License
+
+[MIT](LICENSE)
