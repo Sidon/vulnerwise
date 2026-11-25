@@ -1,12 +1,12 @@
-"""CLI: `python -m vulnerwise audit <caminho> --format md|json`.
+"""CLI: `python -m vulnerwise audit <path> --format md|json`.
 
-É a raiz de composição: monta os adaptadores e chama o caso de uso.
+This is the composition root: it assembles adapters and invokes the use case.
 
-Códigos de saída:
-  0  nenhuma vulnerabilidade confirmada e análise completa
-  1  há dependência afetada
-  2  erro de uso ou execução (caminho inexistente, nenhum manifesto)
-  3  sem achado confirmado, mas resultado incompleto (indeterminado ou modo degradado)
+Exit codes:
+  0  no confirmed vulnerability and complete analysis
+  1  affected dependency found
+  2  usage or execution error (missing path, no manifest)
+  3  no confirmed finding, but analysis is incomplete (indeterminate or degraded)
 """
 
 from __future__ import annotations
@@ -24,7 +24,8 @@ from vulnerwise.adapters.infra.http import OfflineTransport, Transport, UrllibTr
 from vulnerwise.adapters.infra.usage import ImportScanner
 from vulnerwise.adapters.manifests import default_readers, discover, read_pip_freeze
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
-from vulnerwise.adapters.reports.markdown_pt import MarkdownReportWriter
+from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
+from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
 from vulnerwise.adapters.sources.kev import KevCatalog
 from vulnerwise.adapters.sources.nvd import NvdSeverity
 from vulnerwise.adapters.sources.osv import OsvSource
@@ -76,7 +77,7 @@ def _read_manifests(root: Path) -> tuple[list[ManifestResult], list[str]]:
         try:
             results.append(reader.read(path, base))
         except (OSError, UnicodeError) as exc:
-            warnings.append(f"{path}: não foi possível ler ({exc})")
+            warnings.append(f"{path}: could not read ({exc})")
     return results, warnings
 
 
@@ -90,28 +91,31 @@ def _read_freeze(spec: str) -> ManifestResult:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vulnerwise",
-        description="Audita vulnerabilidades conhecidas nas dependências de um projeto Python.",
+        description="Audit known vulnerabilities in a Python project's dependencies.",
     )
     parser.add_argument("--version", action="version", version=f"vulnerwise {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    audit = sub.add_parser("audit", help="audita um projeto ou um arquivo de dependências")
-    audit.add_argument("path", nargs="?", default=".", help="diretório ou manifesto (padrão: .)")
+    audit = sub.add_parser("audit", help="audit a project or dependency file")
+    audit.add_argument("path", nargs="?", default=".", help="project or manifest (default: .)")
     audit.add_argument("--format", choices=("md", "json"), default="md")
-    audit.add_argument("-o", "--output", help="grava o relatório no arquivo indicado")
+    audit.add_argument("--lang", choices=("en", "pt-BR"), default="en", help="Markdown language")
+    audit.add_argument("-o", "--output", help="write the report to the given file")
     audit.add_argument(
-        "--freeze-file", metavar="ARQ", help="saída de `pip freeze` ('-' lê da entrada padrão)"
-    )
-    audit.add_argument("--offline", action="store_true", help="não acessa a rede; usa só o cache")
-    audit.add_argument("--no-nvd", action="store_true", help="não consulta o NVD")
-    audit.add_argument("--no-pip-audit", action="store_true", help="não executa o pip-audit")
-    audit.add_argument(
-        "--no-usage", action="store_true", help="não procura imports dos pacotes afetados"
+        "--freeze-file",
+        metavar="FILE",
+        help="`pip freeze` output ('-' reads stdin)",
     )
     audit.add_argument(
-        "--bandit", action="store_true", help="roda o Bandit no código (se instalado)"
+        "--offline",
+        action="store_true",
+        help="do not access the network; use cache only",
     )
-    audit.add_argument("--cache-dir", help="diretório do cache (padrão: ~/.cache/vulnerwise)")
+    audit.add_argument("--no-nvd", action="store_true", help="do not query NVD")
+    audit.add_argument("--no-pip-audit", action="store_true", help="do not run pip-audit")
+    audit.add_argument("--no-usage", action="store_true", help="do not search for package imports")
+    audit.add_argument("--bandit", action="store_true", help="run Bandit on the code if installed")
+    audit.add_argument("--cache-dir", help="cache directory (default: ~/.cache/vulnerwise)")
     return parser
 
 
@@ -119,7 +123,7 @@ def main(argv: Sequence[str] | None = None, audit_factory: AuditFactory = build_
     args = _parser().parse_args(argv)
     root = Path(args.path).resolve()
     if not root.exists():
-        print(f"vulnerwise: caminho não encontrado: {args.path}", file=sys.stderr)
+        print(f"vulnerwise: path not found: {args.path}", file=sys.stderr)
         return EXIT_ERROR
 
     manifests, warnings = _read_manifests(root)
@@ -127,23 +131,28 @@ def main(argv: Sequence[str] | None = None, audit_factory: AuditFactory = build_
         try:
             manifests.append(_read_freeze(args.freeze_file))
         except OSError as exc:
-            print(f"vulnerwise: não foi possível ler {args.freeze_file}: {exc}", file=sys.stderr)
+            print(f"vulnerwise: could not read {args.freeze_file}: {exc}", file=sys.stderr)
             return EXIT_ERROR
     if not manifests:
         print(
-            "vulnerwise: nenhum manifesto encontrado (requirements*.txt, pyproject.toml, "
+            "vulnerwise: no manifest found (requirements*.txt, pyproject.toml, "
             "poetry.lock, uv.lock, Pipfile.lock, setup.cfg, setup.py). "
-            "Informe a saída de `pip freeze` com --freeze-file.",
+            "Provide pip freeze output with --freeze-file.",
             file=sys.stderr,
         )
         return EXIT_ERROR
 
     report = audit_factory(args).run(root.name, manifests, warnings)
-    writer: ReportWriter = JsonReportWriter() if args.format == "json" else MarkdownReportWriter()
+    if args.format == "json":
+        writer: ReportWriter = JsonReportWriter()
+    elif args.lang == "pt-BR":
+        writer = MarkdownPortugueseReportWriter()
+    else:
+        writer = MarkdownEnglishReportWriter()
     text = writer.render(report)
     if args.output:
         Path(args.output).write_text(text, encoding="utf-8")
-        print(f"relatório gravado em {args.output}", file=sys.stderr)
+        print(f"report written to {args.output}", file=sys.stderr)
     else:
         sys.stdout.write(text)
     return exit_code(report)

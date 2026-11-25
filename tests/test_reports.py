@@ -7,7 +7,8 @@ from conftest import cvss
 from fakes import NOW, FakeKev, FakeSource
 from vulnerwise.adapters.reports import remediation
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
-from vulnerwise.adapters.reports.markdown_pt import MarkdownReportWriter
+from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
+from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
 from vulnerwise.application import AuditProject
 from vulnerwise.domain import AffectedRange, Package, Version, Vulnerability
 from vulnerwise.domain.report import AuditReport, SourceState
@@ -75,7 +76,7 @@ def test_transitive_commands() -> None:
 
 
 def test_markdown_sections_and_order() -> None:
-    md = MarkdownReportWriter().render(report())
+    md = MarkdownPortugueseReportWriter().render(report())
     for section in ("## Resumo de risco", "## Vulnerabilidades em versões fixadas",
                     "## Dependências sem versão determinada", "## Como corrigir",
                     "## Fontes consultadas", "## Limitações e avisos"):  # fmt: skip
@@ -95,7 +96,7 @@ def test_markdown_sections_and_order() -> None:
 
 
 def test_markdown_degraded_banner_and_kev_unknown() -> None:
-    md = MarkdownReportWriter().render(
+    md = MarkdownPortugueseReportWriter().render(
         report(kev=FakeKev(state=SourceState.UNAVAILABLE), state=SourceState.STALE)
     )
     assert "> **Modo degradado**: FakeOSV (cache expirado (sem rede)), FakeKEV (indisponível)" in md
@@ -107,11 +108,13 @@ def test_markdown_clean_report_never_says_safe() -> None:
         "demo",
         [
             ManifestResult(
-                "r.txt", ManifestKind.DECLARED, [Package("x", Version.from_spec("==1"), "r.txt")]
+                "r.txt",
+                ManifestKind.DECLARED,
+                [Package("x", Version.from_spec("==1"), "r.txt")],
             )
         ],
     )
-    md = MarkdownReportWriter().render(clean)
+    md = MarkdownPortugueseReportWriter().render(clean)
     assert "**Nenhuma vulnerabilidade confirmada**" in md
     assert "seguro" not in md.lower()
     assert "## Como corrigir" not in md
@@ -131,3 +134,26 @@ def test_json_report_is_complete_and_machine_readable() -> None:
     assert data["sources"][0]["retrieved_at"] == NOW.isoformat()
     assert data["remediation"]["commands"]["uv"]
     assert data["limitations"]
+
+
+def test_english_markdown_is_default_style() -> None:
+    md = MarkdownEnglishReportWriter().render(report())
+    assert "# Python dependency audit: demo" in md
+    assert "## Risk summary" in md
+    assert "## Vulnerabilities in pinned versions" in md
+    assert "## How to remediate" in md
+    assert "No confirmed vulnerability" not in md
+
+
+def test_english_clean_report_never_says_safe() -> None:
+    clean = AuditProject([FakeSource()], kev=FakeKev(), clock=lambda: NOW).run(
+        "demo",
+        [
+            ManifestResult(
+                "r.txt", ManifestKind.DECLARED, [Package("x", Version.from_spec("==1"), "r.txt")]
+            )
+        ],
+    )
+    md = MarkdownEnglishReportWriter().render(clean)
+    assert "**No confirmed vulnerability**" in md
+    assert "safe" not in md.lower()

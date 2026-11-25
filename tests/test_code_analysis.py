@@ -12,7 +12,7 @@ from fakes import NOW, FakeKev, FakeSource
 from vulnerwise.adapters.infra.bandit import BanditAnalyzer, parse_bandit
 from vulnerwise.adapters.infra.usage import ImportScanner, candidate_modules, venv_import_names
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
-from vulnerwise.adapters.reports.markdown_pt import MarkdownReportWriter
+from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
 from vulnerwise.application import AuditProject
 from vulnerwise.domain import AffectedRange, Package, Version, Vulnerability
 from vulnerwise.domain.code_issue import IssueLevel
@@ -169,7 +169,7 @@ def test_report_shows_usage_and_code_issues(project: Path) -> None:
         clock=lambda: NOW,
     )
     report = audit.run("demo", [m])
-    md = MarkdownReportWriter().render(report)
+    md = MarkdownPortugueseReportWriter().render(report)
     assert (
         "| Uso provável no código | 1 de 2 pacotes afetados importados no código (pyyaml) |" in md
     )

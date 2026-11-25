@@ -1,68 +1,69 @@
 ---
 name: vulnerwise
-description: 'Auditar vulnerabilidades conhecidas (CVE, GHSA, PYSEC) nas dependências de um projeto Python, com versão corrigida, CVSS, CISA KEV e comandos de correção para pip, poetry e uv. Use when: "minhas dependências Python têm CVE?", auditar requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, setup.py ou saída de pip freeze, verificar vulnerabilidades do poetry.lock, checar se um pacote Python instalado é vulnerável, ou procurar padrões inseguros no código com Bandit.'
-argument-hint: 'Caminho do projeto ou manifesto (opcional: --freeze-file, --offline, --bandit)'
+description: 'Audit known vulnerabilities (CVE, GHSA, PYSEC) in a Python project''s dependencies, including fixed versions, CVSS, CISA KEV, and remediation commands for pip, poetry, and uv. Use when: "do my Python dependencies have CVEs?", audit requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, setup.py or pip freeze output, check whether a Python package is vulnerable, or find unsafe code patterns with Bandit.'
+argument-hint: 'Project or manifest path (optional: --freeze-file, --offline, --bandit)'
 ---
 
-# Auditoria de vulnerabilidades em dependências Python
+# Python dependency vulnerability audit
 
-Responde se as dependências do projeto têm vulnerabilidades conhecidas, qual o risco e qual correção é sustentada por evidências. A análise é defensiva e determinística: a CLI `vulnerwise` coleta, avalia e escreve o relatório; o seu papel é executá-la, ler o resultado e comunicá-lo com fidelidade.
+Answer whether project dependencies have known vulnerabilities, how risky they are, and which remediation is supported by evidence. The analysis is defensive and deterministic: the `vulnerwise` CLI collects, evaluates, and writes the report; your role is to run it, read the result, and communicate it faithfully.
 
-## Procedimento
+## Procedure
 
-### 1. Definir o alvo
+### 1. Define the target
 
-Use o caminho do argumento ou, sem argumento, o diretório do projeto atual. A CLI encontra sozinha `requirements*.txt`, `pyproject.toml` (PEP 621, Poetry, uv), `poetry.lock`, `uv.lock`, `Pipfile.lock`, `setup.cfg` e `setup.py` (lido com `ast`, nunca executado).
+Use the argument path or, if omitted, the current project directory. The CLI discovers `requirements*.txt`, `pyproject.toml` (PEP 621, Poetry, uv), `poetry.lock`, `uv.lock`, `Pipfile.lock`, `setup.cfg`, and `setup.py` (read with `ast`, never executed).
 
-Se o usuário colar a saída de `pip freeze`, grave-a num arquivo temporário e passe `--freeze-file <arquivo>`. Versões do `pip freeze` prevalecem sobre lock e declaração.
+If the user pastes `pip freeze` output, save it to a temporary file and pass `--freeze-file <file>`. Versions from `pip freeze` take precedence over lock and declaration files.
 
-### 2. Executar a CLI
+### 2. Run the CLI
 
 ```bash
 PYTHONPATH="${CLAUDE_SKILL_DIR}/scripts" uv run --no-project --python ">=3.11" --with "packaging>=23" \
-  python -m vulnerwise audit <caminho> --format md -o <arquivo-temporário>.md
+  python -m vulnerwise audit <path> --format md --lang en -o <temporary-report>.md
 ```
 
-Sem `uv`: `PYTHONPATH="${CLAUDE_SKILL_DIR}/scripts" python3 -m vulnerwise audit ...` (exige Python 3.11+ e `packaging` instalado).
+Without `uv`: `PYTHONPATH="${CLAUDE_SKILL_DIR}/scripts" python3 -m vulnerwise audit ...` (Python 3.11+ and `packaging` required).
 
-Opções conforme o pedido:
+Use options according to the request:
 
-- `--format json`: quando o usuário quer saída para máquina ou você precisa de todos os achados agrupados;
-- `--bandit`: quando pedirem padrões inseguros no código (eval, pickle, yaml.load, `shell=True`, segredos);
-- `--offline`: sem rede, ou quando o usuário pedir; usa apenas o cache;
-- `--no-usage`: projeto grande em que a varredura de imports não interessa.
+- `--format json`: when the user wants machine-readable output or all grouped findings;
+- `--lang pt-BR`: when a Portuguese Markdown report is explicitly requested;
+- `--bandit`: when unsafe code patterns are requested (eval, pickle, yaml.load, `shell=True`, secrets);
+- `--offline`: for offline use or when requested; uses cache only;
+- `--no-usage`: for large projects when import scanning is unnecessary.
 
-O código de saída é o primeiro resultado:
+The exit code is the first result:
 
-| Código | Significado | Próximo passo |
+| Code | Meaning | Next step |
 |---|---|---|
-| 0 | Nenhuma vulnerabilidade confirmada, análise completa | Relatar, com as limitações |
-| 1 | Há dependência afetada | Relatar achados e correção |
-| 2 | Caminho inexistente ou nenhum manifesto | Pedir o caminho certo ou a saída de `pip freeze` |
-| 3 | Nada confirmado, mas resultado incompleto | Relatar o que falta (versões flutuantes, fonte indisponível) |
+| 0 | No confirmed vulnerability; complete analysis | Report with limitations |
+| 1 | An affected dependency was found | Report findings and remediation |
+| 2 | Path missing or no manifest found | Ask for the correct path or `pip freeze` output |
+| 3 | No confirmed finding, but analysis is incomplete | Report missing evidence (floating versions or unavailable source) |
 
-### 3. Ler o relatório
+### 3. Read the report
 
-Leia o arquivo gerado por inteiro antes de responder. Ele já traz resumo de risco, tabela ordenada por severidade, dependências sem versão determinada, comandos de correção, fontes com data e limitações. O significado de cada campo está em [reference/relatorio.md](reference/relatorio.md); consulte-o ao explicar um status, uma coluna ou o JSON.
+Read the complete generated file before replying. It contains a risk summary, table ordered by severity, dependencies with indeterminate versions, remediation commands, source dates, and limitations. The meaning of each field is in [reference/relatorio.md](reference/relatorio.md); consult it when explaining a status, column, or JSON field.
 
-### 4. Responder ao usuário
+### 4. Reply to the user
 
-Responda em português, começando pela pergunta que ele fez, neste formato:
+Reply in the user''s language, beginning with the question they asked. Use this structure:
 
-1. **Resumo**: risco geral, quantas vulnerabilidades confirmadas em quantos pacotes, exploração ativa conhecida (KEV) e se o relatório está em modo degradado.
-2. **Achados**: os mais graves da tabela do relatório (pacote, versão, IDs, CVSS com fonte, KEV, versão corrigida, uso provável). Informe o total e onde está a lista completa.
-3. **Indeterminados**: dependências com versão flutuante ou desconhecida e o que resolve (fixar versão, gerar lock, informar `pip freeze`).
-4. **Correção**: a tabela "Como corrigir" e os comandos do gerenciador detectado no projeto (pip, poetry ou uv).
-5. **Fontes e limites**: fontes consultadas com data e as limitações relevantes ao caso.
+1. **Summary**: overall risk, confirmed vulnerabilities and affected packages, active exploitation known to KEV, and whether the report is degraded.
+2. **Findings**: the most severe rows (package, version, IDs, CVSS with source, KEV, fixed version, probable usage). Report the total and where the complete list is.
+3. **Indeterminate**: dependencies with floating or unknown versions and what resolves the uncertainty (pinning, lock file, `pip freeze`).
+4. **Remediation**: the remediation table and commands for the package manager detected in the project (pip, poetry, or uv).
+5. **Sources and limits**: consulted sources with dates and limitations relevant to the case.
 
-Cada afirmação sai do relatório: IDs, versões, notas CVSS, presença na KEV e versões corrigidas são copiados dele, com a fonte e a data da consulta. Para qualquer dado ausente, diga que a fonte não o publica. Um resultado sem achados é "nenhuma vulnerabilidade confirmada nas fontes consultadas", limitado às versões identificadas. Uma CVE fora da KEV "não consta no catálogo". "Uso provável" significa que o pacote é importado, não que a falha é explorável. Em modo degradado, nomeie a fonte indisponível e restrinja a conclusão.
+Every claim must come from the report: IDs, versions, CVSS scores, KEV presence, and fixed versions must be copied with source and query date. If data is absent, say that the source does not publish it. A result with no findings is "no confirmed vulnerability in the consulted sources", limited to the identified versions. A CVE absent from KEV is "not in the catalog". "Probable usage" means the package is imported, not that the flaw is exploitable. In degraded mode, name the unavailable source and limit the conclusion.
 
-### 5. Oferecer a correção
+### 5. Offer remediation
 
-Apresente os comandos e aplique-os somente com confirmação do usuário. Depois de atualizar, reexecute a auditoria para confirmar: a versão alvo não é verificada contra advisories que não afetam a versão atual.
+Present commands and apply them only with the user''s confirmation. After upgrading, run the audit again: the target version is not checked against advisories that do not affect the current version.
 
-## Referências
+## References
 
-- [reference/relatorio.md](reference/relatorio.md): seções do relatório, status, risco, campos do JSON.
-- [reference/fontes.md](reference/fontes.md): ao explicar de onde vêm os dados, cache, modo offline, `NVD_API_KEY` ou uma fonte indisponível.
-- [reference/limitacoes.md](reference/limitacoes.md): ao discutir confiabilidade, falsos positivos ou negativos, ou casos que a ferramenta não cobre.
+- [reference/relatorio.md](reference/relatorio.md): report sections, status, risk, and JSON fields.
+- [reference/fontes.md](reference/fontes.md): data provenance, cache, offline mode, `NVD_API_KEY`, and unavailable sources.
+- [reference/limitacoes.md](reference/limitacoes.md): reliability, false positives or negatives, and unsupported cases.

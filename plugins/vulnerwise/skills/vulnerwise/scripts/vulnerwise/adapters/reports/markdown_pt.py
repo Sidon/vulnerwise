@@ -110,7 +110,7 @@ def _exploitation(report: AuditReport) -> str:
     return "—"
 
 
-class MarkdownReportWriter:
+class MarkdownPortugueseReportWriter:
     format = "md"
 
     def render(self, report: AuditReport) -> str:
