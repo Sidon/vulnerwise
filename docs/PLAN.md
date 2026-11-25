@@ -1,0 +1,133 @@
+# vulnerwise: execution plan
+
+Status: active · Last updated: 2026-11-25 · Source: [PROPOSAL.md](PROPOSAL.md)
+
+This file turns the roadmap in PROPOSAL.md into concrete, ordered work. PROPOSAL.md says *what* and *why*; this file says *how*, *in which order* and *how we know it is done*. When a stage finishes, tick it here and in PROPOSAL.md's roadmap table.
+
+Working rules (from CLAUDE.md and how the project has run so far):
+
+- One stage at a time. Each stage is shown, approved, then committed on its own.
+- Every stage ends with the same gate: `uv run pytest`, `uv run ruff check . && uv run ruff format --check .`, `uv run mypy`, `claude plugin validate .`, all green.
+- Tests stay offline. A new source gets a fake transport and a real response recorded in `tests/fixtures/`.
+- The evidence principles are never relaxed to make a stage easier.
+
+## Where we are
+
+| Item | State |
+|---|---|
+| Stage 1 (import, rename, layout, MIT) | Done, commit `928ed15` |
+| Proposal and CLAUDE.md | Done, commit `5b3d612` |
+| Stage 2 (English default) | **In progress, uncommitted.** See below |
+| Tests | 175 pass |
+| Remote / push | None yet. Only in stage 6 |
+
+Already done in the working tree for stage 2:
+
+- `cli.py`: module docstring, `--help` texts and CLI errors in English; new `--lang en|pt-BR` (default `en`).
+- New `adapters/reports/markdown_en.py` (`MarkdownEnglishReportWriter`); `markdown_pt.py` renamed class `MarkdownPortugueseReportWriter`.
+- `SKILL.md` rewritten in English.
+- Tests: English default heading, `--lang pt-BR` path, English error message.
+
+Still in Portuguese:
+
+- Every message produced below the report writers: manifest reader warnings (`requirements.py`, `setup_files.py`, `pyproject.py`, `locks.py`), resolution warnings (`application/resolve.py`), evaluation reasons (`domain/evaluation.py`, `domain/report.py`), source and infra details (`http.py`, `nvd.py`, `pip_audit.py`, `usage.py`), remediation comments (`remediation.py`). These reach the default Markdown report and the JSON report.
+- `reference/fontes.md`, `reference/limitacoes.md`, `reference/relatorio.md` (names and content).
+- Docstrings and comments across `scripts/vulnerwise/`.
+
+## v0.1: Python, publish-ready
+
+### Stage 2: English by default
+
+Split into four small commits so each diff stays reviewable.
+
+**2a. Commit what is done.** CLI, `--lang`, English writer, SKILL.md, tests. Optional cleanup in the same commit: `markdown_pt.py` keeps a `MarkdownReportWriter` alias that only `tests/test_reports.py` and `tests/test_code_analysis.py` use; switch them to `MarkdownPortugueseReportWriter` and drop the alias.
+
+**2b. Runtime messages in English.** Translate every string listed above under "still in Portuguese" (warnings, evaluation reasons, NetworkError texts, source details, remediation comments). Update the tests that assert on them.
+
+- Decision needed: what the pt-BR report does with these dynamic messages. Recommendation: they stay in English in both languages. The pt-BR writer translates its fixed labels only, and `reference/` documents this. Making them translatable would require message codes in the domain, which is a refactor out of proportion for v0.1. Revisit if pt-BR users complain.
+- Add a guard test: run the full audit on the recorded fixtures with the default language and assert that the Markdown and JSON outputs contain no Portuguese markers (for example `ção`, `ões`, `não`, `versão`). This is the "done when" of PROPOSAL.md made executable.
+
+**2c. reference/ in English.** Rename to `reference/report.md`, `reference/sources.md`, `reference/limitations.md`, translate, and update the links in SKILL.md. No pt-BR copy of `reference/`: it is read by the agent, which then answers in the user's language.
+
+**2d. Docstrings and comments in English.** Mechanical pass over `scripts/vulnerwise/` and `tests/`. No behaviour change, so the diff should only touch comments and docstrings. Can be merged into 2b if the diff stays small.
+
+Done when: the guard test passes, `--lang pt-BR` tests still pass, `grep` for Portuguese markers in `plugins/` finds only `markdown_pt.py`.
+
+### Stage 3: README
+
+- `README.md` (English) and `README.pt-BR.md`, each linking to the other.
+- Sections: what it is and what it is not (one paragraph, positioning from PROPOSAL.md); install (`claude plugin marketplace add` + `install`); usage from Claude Code (example prompts) and from the CLI; sample output excerpt from `examples/vulnerable-project`; exit codes table; offline mode and cache; `NVD_API_KEY`; supported manifests; limitations; license.
+- The sample output must come from a real run, not be written by hand.
+
+Done when: both files cover install, usage, exit codes and limitations, and every command in them has been run once.
+
+### Stage 4: EPSS enrichment
+
+Design, following the existing hexagonal layout:
+
+- Domain: an `EpssScore` value (score, percentile, date of the model) attached to a finding per CVE. No effect on the risk level.
+- Port: reuse the enrichment shape of `ExploitCatalog`, or add an `ExploitPrediction` port if the signatures differ. Decide when reading `ports/`.
+- Adapter: `adapters/sources/epss.py`, using the shared HTTP transport and cache. Cache-first, stale cache when offline, original query date preserved.
+- EPSS is an **optional** source: if it fails, the report notes it in sources and limitations, but the run is not marked degraded (degraded stays reserved for required sources: OSV). Confirm this matches how NVD is treated today.
+- Ordering: risk level, then KEV, then EPSS percentile, then CVSS (answers the open question in PROPOSAL.md). The risk level itself does not change.
+- Reports: EPSS column (percentile, score) in both Markdown writers and in JSON; source entry with date; wording that a low EPSS is "low predicted probability", never "not exploited".
+- `--no-epss` flag, consistent with `--no-nvd`.
+
+Before coding, confirm against FIRST's documentation: the batch endpoint and how many CVEs fit in one request, rate limits, and the exact response fields. Record one real response in `tests/fixtures/sources/`.
+
+Tests: recorded-response parsing, batching, cache hit, offline with stale cache, offline with no cache (source unavailable, run not degraded), ordering, and a report test that no EPSS wording claims safety.
+
+Done when: the items listed in PROPOSAL.md stage 4 are covered by tests and the example project shows EPSS values.
+
+### Stage 5: repository hygiene
+
+- `.github/workflows/ci.yml`: `uv` setup, Python 3.11 and 3.13, ruff, ruff format check, mypy, pytest. No network in tests, so no secrets needed.
+- `SECURITY.md`: how to report a vulnerability in vulnerwise itself.
+- `CHANGELOG.md` (Keep a Changelog format) with the 0.1.0 entry.
+- Test data attribution: list where each file in `tests/fixtures/sources/` comes from and its license (OSV data is CC-BY 4.0; GHSA content is CC-BY 4.0; CISA KEV is public domain; NVD is public domain; EPSS terms to check). Put it in `tests/fixtures/README.md` and reference it from the README.
+- Check that `plugin.json` / `marketplace.json` versions say 0.1.0.
+
+Done when: CI is green on the first push (this happens in stage 6, so for now: the workflow runs locally with `act` or is reviewed line by line) and the licences are recorded.
+
+### Stage 6: first public release
+
+Only after explicit approval, since it is outward-facing:
+
+1. Create the GitHub repository and push `main`.
+2. Confirm CI is green.
+3. Tag `v0.1.0`, create the release with the CHANGELOG entry.
+4. In a clean config, install from GitHub (not from the local path) and run an audit on `examples/vulnerable-project`.
+
+Done when: step 4 works from a fresh `CLAUDE_CONFIG_DIR`.
+
+## v0.2: more ecosystems (outline)
+
+Planned in detail once v0.1 ships. Expected order:
+
+1. **Version-comparator port.** Move PEP 440 logic behind a port; add SemVer (npm, Cargo) and Go module versions. The evaluation code in `domain/` must not know which ecosystem it is comparing. This is the riskiest refactor; it goes first and alone, with no new reader.
+2. **Readers,** one per commit: `package-lock.json`, `Cargo.lock`, `go.mod`/`go.sum`, CycloneDX SBOM (JSON).
+3. **Fix commands** for npm, cargo and go in `remediation.py`.
+4. Usage detection stays Python-only until v0.3; reports say so for other ecosystems.
+
+## v0.3: breadth and usage (outline)
+
+- Optional osv-scanner adapter: used when the binary is present, mapped into the same domain objects, never required.
+- Import heuristics for JavaScript and Go, labelled as heuristics in the report.
+
+## Open questions: recommendations
+
+| Question (PROPOSAL.md) | Recommendation | Decide by |
+|---|---|---|
+| EPSS batch size and rate limits | Check FIRST docs before coding; keep the batch size a constant | Start of stage 4 |
+| How EPSS affects ordering | Risk level → KEV → EPSS percentile → CVSS; risk level unchanged | Stage 4 |
+| Publish on PyPI | Not in v0.1. Revisit after v0.2, when the CLI is useful beyond Python projects | After v0.1 |
+| Single target version clearing every advisory | Not in v0.1. In the meantime, the report should state that the suggested version is the maximum of the minimum fixes and was not itself checked against other advisories | v0.2 |
+| (new) pt-BR report and dynamic messages | Keep dynamic messages in English in both languages for v0.1 | Stage 2b |
+| (new) EPSS failure: degraded or not | Not degraded; listed as unavailable | Stage 4 |
+
+## Risks
+
+- **Stage 2b touches strings that tests assert on.** Many small test edits; do them in the same commit so the suite never goes red between commits.
+- **EPSS API terms or limits differ from expectations.** Mitigation: read the docs first, record a response, keep the adapter optional.
+- **Fixture licensing.** If a recorded response cannot be redistributed, replace it with a minimal hand-trimmed version that keeps the real structure, and say so in the fixtures README.
+- **Comparator refactor in v0.2** can break Python evaluation subtly. Mitigation: no behaviour change in that commit, and the full Python suite must pass unchanged.
