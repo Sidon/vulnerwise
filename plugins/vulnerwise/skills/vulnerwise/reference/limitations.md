@@ -1,0 +1,26 @@
+# Known limitations
+
+## Coverage
+
+- PyPI only. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
+- Packages from git, a local path, a URL or an editable install have an unknown version: the declared number does not guarantee a match with a published release.
+- Without a lock file or `pip freeze`, there are no transitive dependencies: only the declared ones are audited.
+- `setup.py` is read statically; lists computed at runtime are not read (a warning says so). Neither is `pyproject.toml` with `dynamic = ["dependencies"]`.
+- Constraints files (`-c constraints.txt`) are not audited: they do not install packages.
+- Environment markers (`; python_version < "3.10"`, `sys_platform`) are not evaluated: the dependency is audited even if it does not apply to the current platform.
+- Poetry constraints with `||` have no PEP 440 equivalent and become an unknown version.
+
+## Evaluation
+
+- No result is not proof that vulnerabilities are absent: it holds only for the sources consulted, at the stated date, and for the versions identified.
+- Floating versions are never "affected" or "safe": the analysis says whether the range allows affected versions. `!=` exclusions are ignored (this widens the range, a conservative stance).
+- The suggested fixed version is the lowest one outside the affected ranges of the current findings. It is not checked against advisories that do not affect the current version; re-run the audit after upgrading.
+- Alias merging joins everything that shares any ID. When a source groups distinct CVEs under one ID (pip-audit does this for some PYSEC records), they become a single finding; every ID is still listed.
+- The risk level does not consider exposure, authentication, configuration or the advisory's preconditions. It combines published CVSS and KEV; project context is left to whoever reads the report.
+- Evaluation reasons, source details and warnings are in English in every report language.
+
+## Probable usage and Bandit
+
+- "Probable usage" detects imports, including `importlib.import_module` and `__import__` with a literal name. It does not detect use through plugins, entry points or strings built at runtime, nor whether the vulnerable function is called. Transitive dependencies are usually not imported by the project, which does not mean they are unused.
+- The importable name comes from the project's virtual environment when there is one; otherwise from a table of known cases and the normalized name. Packages with an unusual module name may show as "import not found".
+- Bandit points out patterns, not confirmed vulnerabilities: it has false positives and false negatives. Its findings do not change the dependency risk.

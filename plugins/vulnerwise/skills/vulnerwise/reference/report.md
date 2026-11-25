@@ -1,0 +1,57 @@
+# The vulnerwise report
+
+## Markdown sections
+
+| Section | Content |
+|---|---|
+| Degraded mode notice | Shown at the top when a required source (OSV.dev, CISA KEV) was unavailable, partial, or only available from stale cache. |
+| Risk summary | Overall risk, dependency counts (direct/transitive, pinned/floating/unknown), confirmed, indeterminate, active exploitation, probable usage, unsafe code patterns (Bandit) and manifests read. |
+| Vulnerabilities in pinned versions | One row per package × vulnerability pair, sorted by risk, then KEV, then CVSS. Followed by "Details" with the source summary, evaluation reason, risk reasons, query date and links. |
+| Dependencies with no determined version | One row per dependency with a range (`>=`, `~=`, Poetry `^`) or no version: how many advisories the range allows, highest CVSS, how many are in KEV, and a suggested lower bound. |
+| How to remediate | Target version per package and commands for pip, poetry and uv; marks the package manager detected in the project (`poetry.lock`, `uv.lock`). |
+| Unsafe code patterns (Bandit) | Only with `--bandit`. High and medium severity in a table; low severity only counted. Does not change the dependency risk. |
+| Consulted sources | Status and query date of each source. |
+| Limitations and warnings | Fixed limitations and manifest-reading warnings (invalid lines, `-c`, dynamic dependencies). |
+
+`--lang pt-BR` renders the same sections in Portuguese. Only the fixed labels are translated; evaluation reasons, source details and warnings stay in English.
+
+## Version classification
+
+- **pinned**: `==1.2.3`, `===1.2.3`, a lock file or `pip freeze` version, a bare Poetry version (`"1.2.3"`).
+- **floating**: `>=`, `~=`, `<`, `==1.*`, Poetry `^`/`~`.
+- **unknown**: no version, `*`, URL, git, local path, editable install.
+
+Precedence per directory: `pip freeze` > lock > declaration. The lock entry inherits the "direct" flag and the group (dev, optional) from the declaration.
+
+## Finding status
+
+- **affected**: the pinned version is inside the affected range published by the source.
+- **not affected**: the version is outside the published ranges, or the floating range reaches no published affected version. Shown only as a count ("Outside affected range").
+- **indeterminate**: a floating version whose range allows affected versions, an unknown version, or a source that publishes no affected range.
+
+## Risk
+
+Published CVSS and the risk level of this analysis are kept separate.
+
+- Level of each affected finding: the qualitative band of the highest CVSS score among the sources (9.0+ Critical, 7.0+ High, 4.0+ Medium, below that Low). A CISA KEV listing raises it to Critical. No CVSS: Indeterminate.
+- † in the CVSS column: the sources disagree on severity; the highest was used.
+- Overall risk: the most severe confirmed finding. No confirmed finding but an indeterminate dependency or a degraded source: Indeterminate. Only a complete analysis gives "No confirmed vulnerability".
+- KEV: "Yes" (in the catalog), "not listed" (not in the catalog, which does not prove the absence of exploitation), "?" (KEV not queried).
+- Usage: "probable (file:line)" when the package is imported; "import not found"; "not directly imported" for transitive dependencies; "—" when not checked. Usage never changes the risk level.
+
+## JSON (`--format json`, `schema_version` "1")
+
+Machine-readable values are lowercase identifiers. Fields named `label` or `*_label` are English display text and may change wording; do not branch on them.
+
+| Field | Content |
+|---|---|
+| `overall_risk` | `critical`, `high`, `medium`, `low`, `indeterminate`, `none` |
+| `degraded` | `true` if a required source failed |
+| `counts` | `packages`, `findings`, `affected`, `unresolved_packages`, `not_affected` |
+| `packages[]` | `name`, `spec`, `pin` (`pinned`/`floating`/`unknown`), `version`, `direct`, `group`, `evidence` |
+| `findings[]` | `package`, `id`, `aliases`, `cves`, `summary`, `status` (`affected`/`indeterminate`), `reason`, `fixed_version`, `cvss[]`, `risk` (`level`, `label`, `reasons`, `cvss`), `kev` (`listed`/`not_listed`/`unknown`), `usage` (`probable`/`not_found`/`unknown`), `usage_evidence`, `references`, `sources[]` (`name`, `url`, `retrieved_at`, `from_cache`) |
+| `unresolved[]` | `package`, `reason`, `max_cvss`, `kev_count`, `suggested_floor` and the full list of `findings` |
+| `remediation` | `upgrades[]` (`package`, `current`, `target`, `direct`, `fixes`, `without_fix`) and `commands` (`pip`, `poetry`, `uv`) |
+| `code_issues[]` | `file`, `line`, `rule`, `title`, `severity`, `confidence`, `text`, `cwe`, `url` |
+| `sources[]` | `name`, `state` (`ok`, `cached`, `stale`, `partial`, `unavailable`, `skipped`), `label`, `detail`, `url`, `retrieved_at`, `required`, `degraded` |
+| `warnings`, `limitations` | Manifest-reading warnings and fixed limitations |

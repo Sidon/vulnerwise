@@ -44,7 +44,7 @@ The exit code is the first result:
 
 ### 3. Read the report
 
-Read the complete generated file before replying. It contains a risk summary, table ordered by severity, dependencies with indeterminate versions, remediation commands, source dates, and limitations. The meaning of each field is in [reference/relatorio.md](reference/relatorio.md); consult it when explaining a status, column, or JSON field.
+Read the complete generated file before replying. It contains a risk summary, table ordered by severity, dependencies with indeterminate versions, remediation commands, source dates, and limitations. The meaning of each field is in [reference/report.md](reference/report.md); consult it when explaining a status, column, or JSON field.
 
 ### 4. Reply to the user
 
@@ -64,6 +64,6 @@ Present commands and apply them only with the user''s confirmation. After upgrad
 
 ## References
 
-- [reference/relatorio.md](reference/relatorio.md): report sections, status, risk, and JSON fields.
-- [reference/fontes.md](reference/fontes.md): data provenance, cache, offline mode, `NVD_API_KEY`, and unavailable sources.
-- [reference/limitacoes.md](reference/limitacoes.md): reliability, false positives or negatives, and unsupported cases.
+- [reference/report.md](reference/report.md): report sections, status, risk, and JSON fields.
+- [reference/sources.md](reference/sources.md): data provenance, cache, offline mode, `NVD_API_KEY`, and unavailable sources.
+- [reference/limitations.md](reference/limitations.md): reliability, false positives or negatives, and unsupported cases.
