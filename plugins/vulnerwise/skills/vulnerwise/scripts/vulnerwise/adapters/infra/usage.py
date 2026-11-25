@@ -20,7 +20,7 @@ from packaging.utils import canonicalize_name
 from vulnerwise.adapters.manifests import SKIP_DIRS
 from vulnerwise.domain.report import SourceState, SourceStatus
 
-NAME = "Uso no código (ast)"
+NAME = "Code usage (ast)"
 MAX_FILES = 5000
 MAX_BYTES = 1_000_000
 MAX_EVIDENCE = 5
@@ -201,14 +201,14 @@ class ImportScanner:
                         if ref not in evidence[name]:
                             evidence[name].append(ref)
 
-        detail = f"{files} {'arquivo .py analisado' if files == 1 else 'arquivos .py analisados'}"
+        detail = f"{files} {'.py file analyzed' if files == 1 else '.py files analyzed'}"
         if venv_map:
-            detail += "; nomes de módulo lidos do ambiente virtual do projeto"
+            detail += "; module names read from the project virtualenv"
         if errors:
-            detail += f"; {errors} não analisados (sintaxe/leitura)"
+            detail += f"; {errors} not analyzed (syntax/read error)"
         state = SourceState.OK
         if truncated:
             state = SourceState.PARTIAL
-            detail += f"; limite de {self._max_files} arquivos atingido"
+            detail += f"; limit of {self._max_files} files reached"
         status = SourceStatus(NAME, state, detail, required=False)
         return status, evidence

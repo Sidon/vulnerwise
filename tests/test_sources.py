@@ -235,7 +235,7 @@ def test_osv_detail_failure_is_partial_and_keeps_affected_version(tmp_path: Path
     assert res.status.state is SourceState.PARTIAL
     [v] = res.vulnerabilities
     assert v.versions == {"5.3"}
-    assert "indisponíveis" in v.summary
+    assert "unavailable" in v.summary
 
 
 # --- KEV -------------------------------------------------------------------
@@ -248,7 +248,7 @@ def test_kev_lookup(tmp_path: Path) -> None:
     )
     assert listed == {"CVE-2021-44228"}
     assert status.state is SourceState.OK
-    assert "catálogo 2026.11.24" in status.detail
+    assert "catalog 2026.11.24" in status.detail
 
 
 def test_kev_unavailable(tmp_path: Path) -> None:
@@ -372,5 +372,5 @@ def test_pip_audit_partial_when_one_batch_fails() -> None:
     q = [Query("jinja2", "2.10"), Query("jinja2", "3.0.1")]
     res = PipAuditSource(which=lambda _: "/bin/pip-audit", runner=run).query(q)
     assert res.status.state is SourceState.PARTIAL
-    assert "1 de 2 execuções falharam" in res.status.detail
+    assert "1 of 2 runs failed" in res.status.detail
     assert res.vulnerabilities

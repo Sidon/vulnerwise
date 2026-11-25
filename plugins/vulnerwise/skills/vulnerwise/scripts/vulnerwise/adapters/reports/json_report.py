@@ -8,7 +8,7 @@ from typing import Any
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
-from vulnerwise.adapters.reports.markdown_pt import LIMITATIONS
+from vulnerwise.adapters.reports.markdown_en import LIMITATIONS
 from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.package import Package
 from vulnerwise.domain.report import AuditReport, SourceStatus

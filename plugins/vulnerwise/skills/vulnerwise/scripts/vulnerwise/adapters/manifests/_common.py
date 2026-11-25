@@ -45,7 +45,7 @@ def requirement_to_package(
         req = Requirement(text)
     except InvalidRequirement as exc:
         where = f"{source}:{line}" if line else source
-        return None, f"{where}: requisito inválido ignorado ({text!r}: {exc})"
+        return None, f"{where}: invalid requirement ignored ({text!r}: {exc})"
     if req.url:
         version = Version(spec=f"@ {req.url}", pin=PinKind.UNKNOWN)
     else:

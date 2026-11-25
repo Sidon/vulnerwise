@@ -35,7 +35,7 @@ class SetupCfgReader:
         try:
             cfg.read_string(text)
         except configparser.Error as exc:
-            result.warnings.append(f"{source}: INI inválido ({exc})")
+            result.warnings.append(f"{source}: invalid INI ({exc})")
             return result
 
         sections: list[tuple[str | None, str]] = []
@@ -47,7 +47,7 @@ class SetupCfgReader:
 
         for group, value in sections:
             if value.strip().startswith("file:"):
-                result.warnings.append(f"{source}: referência '{value.strip()}' não seguida")
+                result.warnings.append(f"{source}: reference '{value.strip()}' not followed")
                 continue
             for raw in value.splitlines():
                 req = raw.split("#")[0].strip()
@@ -69,7 +69,7 @@ class SetupPyReader:
         try:
             tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
         except SyntaxError as exc:
-            result.warnings.append(f"{source}: não foi possível analisar ({exc.msg})")
+            result.warnings.append(f"{source}: could not be parsed ({exc.msg})")
             return result
 
         assigned: dict[str, ast.expr] = {}
@@ -89,7 +89,7 @@ class SetupPyReader:
             )
         ]
         if not calls:
-            result.warnings.append(f"{source}: chamada setup() não encontrada")
+            result.warnings.append(f"{source}: setup() call not found")
         for call in calls:
             for kw in call.keywords:
                 if kw.arg == "install_requires":
@@ -115,21 +115,21 @@ class SetupPyReader:
         node = self._resolve(node, assigned)
         if not isinstance(node, ast.List | ast.Tuple):
             result.warnings.append(
-                f"{source}:{node.lineno}: dependências calculadas dinamicamente; não lidas"
+                f"{source}:{node.lineno}: dependencies computed dynamically; not read"
             )
             return
         for elt in node.elts:
             if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
                 _add(elt.value, source, elt.lineno, group, result)
             else:
-                result.warnings.append(f"{source}:{elt.lineno}: item não literal ignorado")
+                result.warnings.append(f"{source}:{elt.lineno}: non-literal item ignored")
 
     def _extras(
         self, node: ast.expr, assigned: dict[str, ast.expr], source: str, result: ManifestResult
     ) -> None:
         node = self._resolve(node, assigned)
         if not isinstance(node, ast.Dict):
-            result.warnings.append(f"{source}:{node.lineno}: extras_require dinâmico; não lido")
+            result.warnings.append(f"{source}:{node.lineno}: dynamic extras_require; not read")
             return
         for key, value in zip(node.keys, node.values, strict=True):
             if isinstance(key, ast.Constant) and isinstance(key.value, str):

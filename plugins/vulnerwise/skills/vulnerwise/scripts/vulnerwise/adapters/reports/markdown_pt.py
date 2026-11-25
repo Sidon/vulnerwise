@@ -32,6 +32,37 @@ LIMITATIONS = (
 )
 
 
+# Domain enum values are English; this writer translates them.
+_RISK = {
+    RiskLevel.CRITICAL: "Crítico",
+    RiskLevel.HIGH: "Alto",
+    RiskLevel.MEDIUM: "Médio",
+    RiskLevel.LOW: "Baixo",
+    RiskLevel.INDETERMINATE: "Indeterminado",
+    RiskLevel.NONE: "Nenhum confirmado",
+}
+_STATUS = {
+    Status.AFFECTED: "afetado",
+    Status.NOT_AFFECTED: "não afetado",
+    Status.INDETERMINATE: "indeterminado",
+}
+_ISSUE = {
+    IssueLevel.HIGH: "Alta",
+    IssueLevel.MEDIUM: "Média",
+    IssueLevel.LOW: "Baixa",
+    IssueLevel.UNDEFINED: "Indefinida",
+}
+_STATE = {
+    SourceState.OK: "consultada",
+    SourceState.CACHED: "cache válido",
+    SourceState.STALE: "cache expirado (sem rede)",
+    SourceState.PARTIAL: "parcial",
+    SourceState.UNAVAILABLE: "indisponível",
+    SourceState.SKIPPED: "não executada",
+}
+_KIND = {"declared": "declarado", "environment": "ambiente", "lock": "lock"}
+
+
 def _n(count: int, singular: str, plural: str) -> str:
     return f"{count} {singular if count == 1 else plural}"
 
@@ -94,7 +125,7 @@ def _ids(f: Finding) -> str:
 
 def _code_summary(report: AuditReport) -> str:
     counts = {lv: sum(i.severity is lv for i in report.code_issues) for lv in IssueLevel}
-    parts = [f"{lv.value.lower()}: {counts[lv]}" for lv in IssueLevel if counts[lv]]
+    parts = [f"{_ISSUE[lv].lower()}: {counts[lv]}" for lv in IssueLevel if counts[lv]]
     return f"{len(report.code_issues)} (severidade: {', '.join(parts)})"
 
 
@@ -117,7 +148,9 @@ class MarkdownPortugueseReportWriter:
         out: list[str] = [f"# Auditoria de dependências Python: {report.project}", ""]
         out.append(f"Gerado por vulnerwise {__version__} em {_date(report.generated_at)}.")
         if report.degraded:
-            failed = ", ".join(f"{s.name} ({s.state.value})" for s in report.sources if s.degraded)
+            failed = ", ".join(
+                f"{s.name} ({_STATE[s.state]})" for s in report.sources if s.degraded
+            )
             out += [
                 "",
                 f"> **Modo degradado**: {failed}. A conclusão está limitada e não deve ser "
@@ -142,7 +175,7 @@ class MarkdownPortugueseReportWriter:
         affected = [f for f in report.findings if f.status is Status.AFFECTED]
         indeterminate = [f for f in report.findings if f.status is Status.INDETERMINATE]
         risk = report.overall
-        risk_txt = "Nenhuma vulnerabilidade confirmada" if risk is RiskLevel.NONE else risk.value
+        risk_txt = "Nenhuma vulnerabilidade confirmada" if risk is RiskLevel.NONE else _RISK[risk]
         rows: list[tuple[str, str]] = [
             ("Risco geral", f"**{risk_txt}**"),
             (
@@ -176,7 +209,10 @@ class MarkdownPortugueseReportWriter:
             ),
             (
                 "Manifestos",
-                "; ".join(f"{m.source} ({m.kind}, {m.packages})" for m in report.manifests),
+                "; ".join(
+                    f"{m.source} ({_KIND.get(m.kind, m.kind)}, {m.packages})"
+                    for m in report.manifests
+                ),
             ),
         ]
         return ["## Resumo de risco", "", *_table(("Campo", "Resultado"), rows), ""]
@@ -190,14 +226,14 @@ class MarkdownPortugueseReportWriter:
         rows = [
             (
                 n,
-                f.risk.level.value,
+                _RISK[f.risk.level],
                 f.package.name + ("" if f.package.direct else " (transitiva)"),
                 f.package.version.exact,
                 _ids(f),
                 _cvss(f),
                 _kev(f),
                 f.fixed_version or "sem correção publicada",
-                f.status.value,
+                _STATUS[f.status],
                 _usage(f),
                 f.package.evidence,
             )
@@ -304,7 +340,7 @@ class MarkdownPortugueseReportWriter:
         ]
         if shown:
             rows = [
-                (i.severity.value, i.confidence.value, f"{i.rule} {i.title}", i.text,
+                (_ISSUE[i.severity], _ISSUE[i.confidence], f"{i.rule} {i.title}", i.text,
                  f"CWE-{i.cwe}" if i.cwe else "—", i.evidence)
                 for i in shown[:MAX_CODE_ISSUES]
             ]  # fmt: skip
@@ -322,7 +358,7 @@ class MarkdownPortugueseReportWriter:
 
     def _sources(self, report: AuditReport) -> list[str]:
         rows = [
-            (s.name, s.state.value, _date(s.retrieved_at), s.detail or "—", s.url or "—")
+            (s.name, _STATE[s.state], _date(s.retrieved_at), s.detail or "—", s.url or "—")
             for s in report.sources
         ]
         out = ["## Fontes consultadas", ""]

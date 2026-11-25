@@ -84,11 +84,11 @@ class PipAuditSource:
         pinned = [q for q in queries if q.version]
         exe = self._which("pip-audit")
         if exe is None:
-            return SourceResult(self._status(SourceState.SKIPPED, "não instalado"))
+            return SourceResult(self._status(SourceState.SKIPPED, "not installed"))
         if self._offline:
-            return SourceResult(self._status(SourceState.SKIPPED, "modo offline"))
+            return SourceResult(self._status(SourceState.SKIPPED, "offline mode"))
         if not pinned:
-            return SourceResult(self._status(SourceState.SKIPPED, "nenhuma versão fixada"))
+            return SourceResult(self._status(SourceState.SKIPPED, "no pinned version"))
 
         vulns: list[Vulnerability] = []
         errors: list[str] = []
@@ -104,11 +104,11 @@ class PipAuditSource:
 
         if len(errors) == len(batches):
             return SourceResult(self._status(SourceState.UNAVAILABLE, errors[0]))
-        detail = f"{len(pinned)} pacotes auditados"
+        detail = f"{len(pinned)} packages audited"
         if skipped:
-            detail += f"; {skipped} ignorados pelo pip-audit"
+            detail += f"; {skipped} skipped by pip-audit"
         if errors:
-            detail += f"; {len(errors)} de {len(batches)} execuções falharam: {errors[0]}"
+            detail += f"; {len(errors)} of {len(batches)} runs failed: {errors[0]}"
         state = SourceState.PARTIAL if errors else SourceState.OK
         return SourceResult(self._status(state, detail), vulns)
 
@@ -128,7 +128,7 @@ class PipAuditSource:
         try:
             return json.loads(proc.stdout), ""
         except json.JSONDecodeError:
-            tail = (proc.stderr or "").strip().splitlines()[-1:] or ["sem saída"]
+            tail = (proc.stderr or "").strip().splitlines()[-1:] or ["no output"]
             return None, tail[0][:200]
 
 

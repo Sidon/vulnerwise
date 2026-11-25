@@ -41,7 +41,7 @@ class KevCatalog:
             return SourceStatus(NAME, fetched.state, fetched.error, KEV_URL), frozenset()
         data = fetched.value
         listed = frozenset(data["cves"]) & frozenset(cve_ids)
-        detail = f"catálogo {data['catalogVersion']} ({len(data['cves'])} CVEs)"
+        detail = f"catalog {data['catalogVersion']} ({len(data['cves'])} CVEs)"
         if fetched.error:
             detail += f"; {fetched.error}"
         status = SourceStatus(NAME, fetched.state, detail, KEV_URL, fetched.stored_at)

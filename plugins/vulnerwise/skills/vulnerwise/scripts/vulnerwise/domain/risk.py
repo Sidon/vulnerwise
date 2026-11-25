@@ -14,12 +14,12 @@ from vulnerwise.domain.vulnerability import CvssScore
 class RiskLevel(enum.Enum):
     """Classificação consolidada. A ordem de declaração é a ordem de prioridade."""
 
-    CRITICAL = "Crítico"
-    HIGH = "Alto"
-    MEDIUM = "Médio"
-    LOW = "Baixo"
-    INDETERMINATE = "Indeterminado"
-    NONE = "Nenhum confirmado"
+    CRITICAL = "Critical"
+    HIGH = "High"
+    MEDIUM = "Medium"
+    LOW = "Low"
+    INDETERMINATE = "Indeterminate"
+    NONE = "None confirmed"
 
     @property
     def rank(self) -> int:
@@ -58,10 +58,10 @@ def severity_divergence(scores: Sequence[CvssScore]) -> bool:
 
 def assess(status: Status, cvss: Sequence[CvssScore], kev: KevStatus, usage: Usage) -> RiskScore:
     if status is Status.NOT_AFFECTED:
-        return RiskScore(RiskLevel.NONE, None, ("versão fora do intervalo afetado",))
+        return RiskScore(RiskLevel.NONE, None, ("version outside the affected range",))
     if status is Status.INDETERMINATE:
         return RiskScore(
-            RiskLevel.INDETERMINATE, best_cvss(cvss), ("não foi possível confirmar a versão",)
+            RiskLevel.INDETERMINATE, best_cvss(cvss), ("the version could not be confirmed",)
         )
 
     reasons: list[str] = []
@@ -71,19 +71,19 @@ def assess(status: Status, cvss: Sequence[CvssScore], kev: KevStatus, usage: Usa
         reasons.append(f"CVSS {best.version} {best.score:.1f} ({best.source})")
     else:
         level = RiskLevel.INDETERMINATE
-        reasons.append("sem nota CVSS nas fontes consultadas")
+        reasons.append("no CVSS score in the sources consulted")
 
     if severity_divergence(cvss):
-        reasons.append("fontes divergem na severidade; adotada a maior")
+        reasons.append("sources disagree on severity; the highest was used")
 
     if kev is KevStatus.LISTED:
         level = RiskLevel.CRITICAL
-        reasons.append("presente na CISA KEV: exploração ativa conhecida")
+        reasons.append("listed in CISA KEV: known active exploitation")
     elif kev is KevStatus.UNKNOWN:
-        reasons.append("KEV não consultada: exploração ativa indeterminada")
+        reasons.append("KEV not queried: active exploitation indeterminate")
 
     if usage is Usage.PROBABLE:
-        reasons.append("uso provável no código (import encontrado)")
+        reasons.append("probable usage in code (import found)")
 
     return RiskScore(level, best, tuple(reasons))
 

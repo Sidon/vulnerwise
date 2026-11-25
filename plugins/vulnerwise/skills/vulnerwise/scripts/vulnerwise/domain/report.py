@@ -17,12 +17,12 @@ from vulnerwise.domain.status import KevStatus
 
 
 class SourceState(enum.Enum):
-    OK = "consultada"
-    CACHED = "cache válido"
-    STALE = "cache expirado (sem rede)"
-    PARTIAL = "parcial"
-    UNAVAILABLE = "indisponível"
-    SKIPPED = "não executada"
+    OK = "queried"
+    CACHED = "cached"
+    STALE = "stale cache (offline)"
+    PARTIAL = "partial"
+    UNAVAILABLE = "unavailable"
+    SKIPPED = "skipped"
 
 
 _DEGRADED = {SourceState.STALE, SourceState.PARTIAL, SourceState.UNAVAILABLE}
@@ -62,8 +62,8 @@ class UnresolvedPackage:
     @property
     def reason(self) -> str:
         if self.package.version.pin is PinKind.FLOATING:
-            return f"faixa '{self.package.version.spec}' admite versões afetadas"
-        return "versão não identificada"
+            return f"range '{self.package.version.spec}' allows affected versions"
+        return "version not identified"
 
     @property
     def max_cvss(self) -> float | None:

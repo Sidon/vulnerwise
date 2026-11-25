@@ -126,25 +126,25 @@ def _valid(versions: frozenset[str]) -> list[str]:
 
 
 def _fmt_range(r: AffectedRange) -> str:
-    lo = r.introduced if r.introduced not in (None, "0") else "início"
+    lo = r.introduced if r.introduced not in (None, "0") else "start"
     if r.fixed:
         return f"[{lo}, {r.fixed})"
     if r.last_affected:
         return f"[{lo}, {r.last_affected}]"
-    return f"[{lo}, sem correção)"
+    return f"[{lo}, no fix)"
 
 
 def _evaluate_floating(pkg: Package, vuln: Vulnerability) -> Finding:
     spec = pkg.version.specifier()
     interval = spec_interval(spec) if spec is not None else None
     if spec is None or interval is None:
-        return Finding(pkg, vuln, Status.INDETERMINATE, "faixa de versão não interpretável")
+        return Finding(pkg, vuln, Status.INDETERMINATE, "version range could not be parsed")
 
     overlapping: list[AffectedRange] = []
     for r in vuln.ranges:
         ri = _range_interval(r)
         if ri is None:
-            return Finding(pkg, vuln, Status.INDETERMINATE, "intervalo da fonte não interpretável")
+            return Finding(pkg, vuln, Status.INDETERMINATE, "source range could not be parsed")
         joint = _Interval(
             _max_lower(interval.lower, ri.lower), _min_upper(interval.upper, ri.upper)
         )
@@ -159,14 +159,14 @@ def _evaluate_floating(pkg: Package, vuln: Vulnerability) -> Finding:
             pkg,
             vuln,
             Status.NOT_AFFECTED,
-            f"faixa '{pkg.version.spec}' não intersecta versões afetadas publicadas pela fonte",
+            f"range '{pkg.version.spec}' does not overlap the published affected versions",
         )
 
-    parts = [f"faixa '{pkg.version.spec}' admite versões afetadas"]
+    parts = [f"range '{pkg.version.spec}' allows affected versions"]
     if overlapping:
-        parts.append("intervalo " + ", ".join(_fmt_range(r) for r in overlapping))
+        parts.append("range " + ", ".join(_fmt_range(r) for r in overlapping))
     elif listed:
-        parts.append("ex.: " + ", ".join(listed[:3]))
+        parts.append("e.g. " + ", ".join(listed[:3]))
     fixed = _fix_for_floating(vuln, overlapping)
     return Finding(pkg, vuln, Status.INDETERMINATE, "; ".join(parts), fixed_version=fixed)
 
@@ -190,25 +190,25 @@ def _fix_for_floating(vuln: Vulnerability, overlapping: list[AffectedRange]) -> 
 
 def evaluate(pkg: Package, vuln: Vulnerability) -> Finding:
     if vuln.withdrawn:
-        return Finding(pkg, vuln, Status.NOT_AFFECTED, "advisory retirado pela fonte (withdrawn)")
+        return Finding(pkg, vuln, Status.NOT_AFFECTED, "advisory withdrawn by the source")
     if pkg.version.pin is PinKind.UNKNOWN:
-        return Finding(pkg, vuln, Status.INDETERMINATE, "versão não identificada")
+        return Finding(pkg, vuln, Status.INDETERMINATE, "version not identified")
     if not vuln.has_affected_data:
-        return Finding(pkg, vuln, Status.INDETERMINATE, "fonte não publica intervalo afetado")
+        return Finding(pkg, vuln, Status.INDETERMINATE, "source publishes no affected range")
     if pkg.version.pin is PinKind.FLOATING:
         return _evaluate_floating(pkg, vuln)
 
     version = pkg.version.parsed()
     if version is None:
-        return Finding(pkg, vuln, Status.INDETERMINATE, "versão fixada não segue PEP 440")
+        return Finding(pkg, vuln, Status.INDETERMINATE, "pinned version is not PEP 440")
     if vuln.affects(version):
         return Finding(
             pkg,
             vuln,
             Status.AFFECTED,
-            f"{version} está no intervalo afetado publicado pela fonte",
+            f"{version} is in the affected range published by the source",
             fixed_version=vuln.first_fix_after(version),
         )
     return Finding(
-        pkg, vuln, Status.NOT_AFFECTED, f"{version} fora dos intervalos afetados publicados"
+        pkg, vuln, Status.NOT_AFFECTED, f"{version} is outside the published affected ranges"
     )

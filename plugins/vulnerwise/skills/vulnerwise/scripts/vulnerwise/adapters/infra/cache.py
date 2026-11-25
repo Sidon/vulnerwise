@@ -112,7 +112,7 @@ class CachedFetcher:
         if entry is not None and fresh:
             return Fetched(entry.value, SourceState.CACHED, entry.stored_at)
         if self.offline:
-            return self.fallback(entry, "modo offline")
+            return self.fallback(entry, "offline mode")
         try:
             value = loader()
         except NetworkError as exc:

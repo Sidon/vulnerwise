@@ -19,11 +19,11 @@ _REQUIRED = ("AV", "AC", "PR", "UI", "S", "C", "I", "A")
 
 
 class Severity(enum.Enum):
-    CRITICAL = "Crítica"
-    HIGH = "Alta"
-    MEDIUM = "Média"
-    LOW = "Baixa"
-    NONE = "Nenhuma"
+    CRITICAL = "Critical"
+    HIGH = "High"
+    MEDIUM = "Medium"
+    LOW = "Low"
+    NONE = "None"
 
 
 def severity_from_score(score: float) -> Severity:

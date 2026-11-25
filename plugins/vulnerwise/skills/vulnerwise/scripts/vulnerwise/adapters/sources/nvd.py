@@ -86,16 +86,16 @@ class NvdSeverity:
                     if v and vec
                 ]
         state = combine_states(f.state for f in fetches)
-        detail = f"{len(fetches)} {'CVE consultada' if len(fetches) == 1 else 'CVEs consultadas'}"
+        detail = f"{len(fetches)} {'CVE queried' if len(fetches) == 1 else 'CVEs queried'}"
         if skipped:
             if state in (SourceState.OK, SourceState.CACHED, SourceState.SKIPPED):
                 state = SourceState.PARTIAL
-            detail += f"; {len(skipped)} não consultadas pelo limite de taxa" + (
-                "" if self._api_key else " (defina NVD_API_KEY)"
+            detail += f"; {len(skipped)} not queried due to the rate limit" + (
+                "" if self._api_key else " (set NVD_API_KEY)"
             )
         errors = sorted({f.error for f in fetches if f.error})
         if errors:
-            detail += "; falhas: " + "; ".join(errors[:2])
+            detail += "; failures: " + "; ".join(errors[:2])
         status = SourceStatus(
             NAME, state, detail, NVD_URL, oldest(f.stored_at for f in fetches), required=False
         )

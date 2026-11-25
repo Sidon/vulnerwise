@@ -26,7 +26,7 @@ class PyprojectReader:
         try:
             data = tomllib.loads(text)
         except tomllib.TOMLDecodeError as exc:
-            result.warnings.append(f"{source}: TOML inválido ({exc})")
+            result.warnings.append(f"{source}: invalid TOML ({exc})")
             return result
 
         project = data.get("project", {})
@@ -47,8 +47,8 @@ class PyprojectReader:
 
         if "dynamic" in project and "dependencies" in project["dynamic"]:
             result.warnings.append(
-                f"{source}: [project] declara dependencies como dinâmicas; "
-                "elas não podem ser lidas sem executar o build"
+                f"{source}: [project] declares dependencies as dynamic; "
+                "they cannot be read without running the build"
             )
         return result
 
@@ -87,8 +87,8 @@ class PyprojectReader:
                 version = PyprojectReader._poetry_version(entry)
                 if version.pin is PinKind.UNKNOWN and version.spec:
                     result.warnings.append(
-                        f"{source}:{line or '?'}: restrição Poetry não convertida para "
-                        f"PEP 440 em {name} ({version.spec})"
+                        f"{source}:{line or '?'}: Poetry constraint not converted to "
+                        f"PEP 440 for {name} ({version.spec})"
                     )
                 result.packages.append(Package(name, version, source, line=line, group=group))
 

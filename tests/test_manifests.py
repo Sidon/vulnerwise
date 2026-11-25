@@ -43,10 +43,10 @@ def test_requirements_parsing() -> None:
     assert "invalid" not in pk
 
     warnings = "\n".join(res.warnings)
-    assert "restrições (-c)" in warnings
-    assert "caminho ou URL" in warnings
-    assert "não encontrado (missing.txt)" in warnings
-    assert "requisito inválido" in warnings
+    assert "constraints file (-c)" in warnings
+    assert "path or URL" in warnings
+    assert "not found (missing.txt)" in warnings
+    assert "invalid requirement" in warnings
 
 
 @pytest.mark.parametrize(
@@ -176,7 +176,7 @@ def test_invalid_lock_reports_warning(tmp_path: Path) -> None:
     (tmp_path / "uv.lock").write_text("[[package]\n")
     res = UvLockReader().read(tmp_path / "uv.lock", tmp_path)
     assert res.packages == []
-    assert "TOML inválido" in res.warnings[0]
+    assert "invalid TOML" in res.warnings[0]
 
 
 # --- setuptools ---------------------------------------------------------------
@@ -201,8 +201,8 @@ def test_setup_py_static_analysis_never_executes() -> None:
     assert "django" not in pk
     assert pk["pyyaml"].group == "optional:yaml"
     assert pk["pyyaml"].line == 14
-    assert any("dinamicamente" in w for w in res.warnings)
-    assert any("não literal" in w for w in res.warnings)
+    assert any("dynamically" in w for w in res.warnings)
+    assert any("non-literal" in w for w in res.warnings)
 
 
 def test_setup_py_resolves_module_level_list() -> None:

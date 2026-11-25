@@ -10,10 +10,10 @@ from dataclasses import dataclass
 
 
 class IssueLevel(enum.Enum):
-    HIGH = "Alta"
-    MEDIUM = "Média"
-    LOW = "Baixa"
-    UNDEFINED = "Indefinida"
+    HIGH = "High"
+    MEDIUM = "Medium"
+    LOW = "Low"
+    UNDEFINED = "Undefined"
 
     @classmethod
     def parse(cls, text: str) -> IssueLevel:

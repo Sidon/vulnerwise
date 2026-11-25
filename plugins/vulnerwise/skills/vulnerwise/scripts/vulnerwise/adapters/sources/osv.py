@@ -134,7 +134,7 @@ class OsvSource:
 
         if self._fetcher.offline:
             for q in pending:
-                out[q] = self._fetcher.fallback(stale[q], "modo offline")
+                out[q] = self._fetcher.fallback(stale[q], "offline mode")
             return out
 
         for start in range(0, len(pending), _BATCH_LIMIT):
@@ -145,7 +145,7 @@ class OsvSource:
                 )
                 results = resp.get("results", [])
                 if len(results) != len(chunk):
-                    raise NetworkError("resposta do querybatch com tamanho inesperado")
+                    raise NetworkError("querybatch response has an unexpected length")
                 for q, res in zip(chunk, results, strict=True):
                     vulns = list(res.get("vulns", []))
                     vulns += self._more_pages(q, res.get("next_page_token"))
@@ -205,12 +205,12 @@ class OsvSource:
         state = combine_states(f.state for f in fetches)
         errors = sorted({f.error for f in fetches if f.error})
         detail = (
-            f"{len(queries)} {'consulta' if len(queries) == 1 else 'consultas'}, "
+            f"{len(queries)} {'query' if len(queries) == 1 else 'queries'}, "
             f"{len(wanted)} advisories; "
-            f"{sum(f.state is SourceState.CACHED for f in fetches)} respostas do cache"
+            f"{sum(f.state is SourceState.CACHED for f in fetches)} responses from cache"
         )
         if errors:
-            detail += "; falhas: " + "; ".join(errors[:3])
+            detail += "; failures: " + "; ".join(errors[:3])
         status = SourceStatus(
             NAME, state, detail, OSV_API, oldest(f.stored_at for f in fetches if f.ok)
         )
@@ -226,6 +226,6 @@ class OsvSource:
         return Vulnerability(
             id=vid,
             package=q.name,
-            summary="detalhes indisponíveis (falha ao consultar o OSV)",
+            summary="details unavailable (OSV query failed)",
             versions=frozenset({q.version}) if q.version else frozenset(),
         )

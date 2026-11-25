@@ -110,7 +110,7 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
         uv.append("uv add " + " ".join(f'"{s}"' for s in direct))
     for name, spec, is_direct in specs:
         if not is_direct:
-            poetry.append(f"poetry update {name}  # transitiva: confirme a versão no poetry.lock")
+            poetry.append(f"poetry update {name}  # transitive: check the version in poetry.lock")
             uv.append(f'uv lock --upgrade-package "{spec}"')
     out["poetry"] = poetry
     out["uv"] = uv

@@ -25,7 +25,7 @@ def _load_toml(path: Path, source: str, result: ManifestResult) -> tuple[str, di
     try:
         return text, tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
-        result.warnings.append(f"{source}: TOML inválido ({exc})")
+        result.warnings.append(f"{source}: invalid TOML ({exc})")
         return text, {}
 
 
@@ -46,7 +46,7 @@ class PoetryLockReader:
                 continue
             src_type = entry.get("source", {}).get("type")
             if src_type in ("git", "directory", "file", "url") or not version:
-                ver = Version(f"{src_type or 'sem versão'}", PinKind.UNKNOWN)
+                ver = Version(f"{src_type or 'no version'}", PinKind.UNKNOWN)
             else:
                 ver = Version.locked(str(version))
             groups = entry.get("groups") or [entry.get("category", "main")]
@@ -95,7 +95,7 @@ class UvLockReader:
             if "registry" in src and version:
                 ver = Version.locked(str(version))
             else:
-                kind = next(iter(src), "sem origem")
+                kind = next(iter(src), "no source")
                 ver = Version(f"{kind}", PinKind.UNKNOWN)
             result.packages.append(
                 Package(
@@ -123,7 +123,7 @@ class PipfileLockReader:
         try:
             data = json.loads(text)
         except json.JSONDecodeError as exc:
-            result.warnings.append(f"{source}: JSON inválido ({exc})")
+            result.warnings.append(f"{source}: invalid JSON ({exc})")
             return result
         for section, group in (("default", None), ("develop", "dev")):
             for name, info in data.get(section, {}).items():
@@ -131,7 +131,7 @@ class PipfileLockReader:
                     continue
                 spec = str(info.get("version", ""))
                 if any(k in info for k in ("git", "path", "file", "editable")):
-                    ver = Version("origem não registrada", PinKind.UNKNOWN)
+                    ver = Version("source not recorded", PinKind.UNKNOWN)
                 elif spec.startswith("=="):
                     ver = Version.locked(spec[2:])
                 else:

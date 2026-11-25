@@ -47,7 +47,7 @@ class UrllibTransport:
         url: str, extra: Mapping[str, str] | None, data: bytes | None = None
     ) -> urllib.request.Request:
         if not url.startswith("https://"):
-            raise NetworkError(f"apenas HTTPS é permitido: {url}")
+            raise NetworkError(f"only HTTPS is allowed: {url}")
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json", **(extra or {})}
         method = "POST" if data is not None else "GET"
         return urllib.request.Request(url, data=data, headers=headers, method=method)  # noqa: S310
@@ -62,19 +62,19 @@ class UrllibTransport:
                 if retryable and attempt < self._retries:
                     self._sleep(2.0 * (attempt + 1))
                     continue
-                raise NetworkError(f"HTTP {exc.code} em {request.full_url}") from exc
+                raise NetworkError(f"HTTP {exc.code} from {request.full_url}") from exc
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                raise NetworkError(f"sem acesso a {request.full_url}: {exc}") from exc
+                raise NetworkError(f"cannot reach {request.full_url}: {exc}") from exc
             except json.JSONDecodeError as exc:
-                raise NetworkError(f"resposta não é JSON em {request.full_url}") from exc
-        raise NetworkError(f"falha após {self._retries + 1} tentativas: {request.full_url}")
+                raise NetworkError(f"response is not JSON from {request.full_url}") from exc
+        raise NetworkError(f"failed after {self._retries + 1} attempts: {request.full_url}")
 
 
 class OfflineTransport:
     """Usado com --offline: qualquer acesso à rede falha imediatamente."""
 
     def get_json(self, url: str, headers: Mapping[str, str] | None = None) -> Any:
-        raise NetworkError("modo offline")
+        raise NetworkError("offline mode")
 
     def post_json(self, url: str, body: Any) -> Any:
-        raise NetworkError("modo offline")
+        raise NetworkError("offline mode")

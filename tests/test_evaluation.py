@@ -73,7 +73,7 @@ def test_floating_suggests_fix_out_of_all_overlapping_ranges(make_vuln: VulnFact
     f = evaluate(pkg(">=3.0"), make_vuln(*BRANCHES))
     assert f.status is Status.INDETERMINATE
     assert f.fixed_version == "4.1.10"
-    assert "admite versões afetadas" in f.reason
+    assert "allows affected versions" in f.reason
 
 
 def test_versions_only_advisory(make_vuln: VulnFactory) -> None:
@@ -91,7 +91,7 @@ def test_unknown_version_is_indeterminate(make_vuln: VulnFactory) -> None:
 def test_advisory_without_ranges_is_indeterminate(make_vuln: VulnFactory) -> None:
     f = evaluate(pkg("==1.0"), make_vuln())
     assert f.status is Status.INDETERMINATE
-    assert "não publica" in f.reason
+    assert "publishes no affected range" in f.reason
 
 
 def test_withdrawn_advisory_is_not_affected(make_vuln: VulnFactory) -> None:

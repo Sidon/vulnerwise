@@ -85,7 +85,7 @@ def test_import_scanner(project: Path) -> None:
     assert ev["django"] == []  # import dentro de .venv é ignorado
     assert ev["requests"] == []
     assert status.state is SourceState.OK
-    assert "1 não analisados" in status.detail
+    assert "1 not analyzed" in status.detail
     assert not status.degraded
 
 

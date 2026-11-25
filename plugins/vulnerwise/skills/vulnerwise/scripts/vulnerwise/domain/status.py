@@ -6,19 +6,19 @@ import enum
 
 
 class Status(enum.Enum):
-    AFFECTED = "afetado"
-    NOT_AFFECTED = "não afetado"
-    INDETERMINATE = "indeterminado"
+    AFFECTED = "affected"
+    NOT_AFFECTED = "not affected"
+    INDETERMINATE = "indeterminate"
 
 
 class KevStatus(enum.Enum):
-    LISTED = "na KEV"
+    LISTED = "in KEV"
     # Fora da KEV não significa "não explorada": apenas não consta no catálogo.
-    NOT_LISTED = "não consta na KEV"
-    UNKNOWN = "KEV não consultada"
+    NOT_LISTED = "not in the KEV catalog"
+    UNKNOWN = "KEV not queried"
 
 
 class Usage(enum.Enum):
-    PROBABLE = "uso provável"
-    NOT_FOUND = "import não encontrado"
-    UNKNOWN = "não verificado"
+    PROBABLE = "probable usage"
+    NOT_FOUND = "import not found"
+    UNKNOWN = "not checked"

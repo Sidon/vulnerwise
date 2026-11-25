@@ -67,7 +67,7 @@ class BanditAnalyzer:
     def analyze(self) -> tuple[SourceStatus, list[CodeIssue]]:
         exe = self._which("bandit")
         if exe is None:
-            return self._status(SourceState.SKIPPED, "não instalado (pip install bandit)"), []
+            return self._status(SourceState.SKIPPED, "not installed (pip install bandit)"), []
         excluded = ",".join(f"*/{d}/*" for d in sorted(SKIP_DIRS))
         cmd = [exe, "-r", ".", "-f", "json", "-q", "-x", excluded]
         try:
@@ -81,11 +81,11 @@ class BanditAnalyzer:
         try:
             payload = json.loads(proc.stdout)
         except json.JSONDecodeError:
-            tail = (proc.stderr or "").strip().splitlines()[-1:] or ["sem saída"]
+            tail = (proc.stderr or "").strip().splitlines()[-1:] or ["no output"]
             return self._status(SourceState.UNAVAILABLE, tail[0][:200]), []
         issues = parse_bandit(payload, self._root)
         totals = payload.get("metrics", {}).get("_totals", {})
-        detail = f"{len(issues)} ocorrências em {totals.get('loc', '?')} linhas"
+        detail = f"{len(issues)} issues in {totals.get('loc', '?')} lines"
         if payload.get("errors"):
-            detail += f"; {len(payload['errors'])} arquivos com erro"
+            detail += f"; {len(payload['errors'])} files with errors"
         return self._status(SourceState.OK, detail), issues

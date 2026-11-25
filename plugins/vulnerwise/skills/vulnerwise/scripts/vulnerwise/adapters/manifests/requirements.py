@@ -65,7 +65,7 @@ def parse_requirements(
             _include(target, where, base_dir, root, seen, result)
             continue
         if _option(line, "-c", "--constraint") is not None:
-            result.warnings.append(f"{where}: arquivo de restrições (-c) não é auditado")
+            result.warnings.append(f"{where}: constraints file (-c) is not audited")
             continue
         if (editable := _option(line, "-e", "--editable")) is not None:
             m = _EGG.search(editable)
@@ -76,14 +76,14 @@ def parse_requirements(
                     )
                 )
             else:
-                result.warnings.append(f"{where}: instalação editável sem nome ignorada")
+                result.warnings.append(f"{where}: editable install without a name ignored")
             continue
         if line.startswith("-"):
             continue  # opções globais: --index-url, --find-links, --pre...
 
         line = _HASH.sub("", line).strip()
         if line.startswith((".", "/")) or ("://" in line and "@" not in line):
-            result.warnings.append(f"{where}: caminho ou URL sem nome de pacote ignorado")
+            result.warnings.append(f"{where}: path or URL without a package name ignored")
             continue
         pkg, warning = requirement_to_package(line, source, line_no)
         if pkg:
@@ -102,13 +102,13 @@ def _include(
     result: ManifestResult,
 ) -> None:
     if base_dir is None or not target:
-        result.warnings.append(f"{where}: inclusão -r não resolvida")
+        result.warnings.append(f"{where}: -r include not resolved")
         return
     path = (base_dir / target).resolve()
     if path in seen:
         return
     if not path.is_file():
-        result.warnings.append(f"{where}: arquivo incluído não encontrado ({target})")
+        result.warnings.append(f"{where}: included file not found ({target})")
         return
     seen.add(path)
     sub = parse_requirements(

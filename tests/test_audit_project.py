@@ -73,7 +73,7 @@ def test_declared_missing_from_lock_is_kept_with_warning() -> None:
     lock = manifest("uv.lock", ManifestKind.LOCK, ("django", "3.2.5"))
     packages, warnings = resolve([decl, lock])
     assert {p.name for p in packages} == {"django", "flask"}
-    assert "flask declarado em pyproject.toml não consta em uv.lock" in warnings[0]
+    assert "flask declared in pyproject.toml is missing from uv.lock" in warnings[0]
 
 
 def test_lock_in_subproject_does_not_override_root() -> None:
@@ -102,7 +102,7 @@ def test_environment_wins_over_lock() -> None:
     env = manifest("pip freeze", ManifestKind.ENVIRONMENT, ("django", "3.2.19"))
     packages, warnings = resolve([lock, env])
     assert [p.version.exact for p in packages] == ["3.2.19"]
-    assert "prevalecem" in warnings[0]
+    assert "take precedence" in warnings[0]
 
 
 # --- caso de uso ------------------------------------------------------------
@@ -234,4 +234,4 @@ def test_unknown_version_packages_are_unresolved() -> None:
     report = audit(FakeSource(vulns=[DJANGO_VULN])).run("demo", [decl])
     [u] = report.unresolved
     assert u.package.version.pin is PinKind.UNKNOWN
-    assert u.reason == "versão não identificada"
+    assert u.reason == "version not identified"

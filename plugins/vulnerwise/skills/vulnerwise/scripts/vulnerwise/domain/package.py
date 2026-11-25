@@ -12,9 +12,9 @@ from packaging.version import Version as PkgVersion
 
 
 class PinKind(enum.Enum):
-    PINNED = "fixada"
-    FLOATING = "flutuante"
-    UNKNOWN = "desconhecida"
+    PINNED = "pinned"
+    FLOATING = "floating"
+    UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True)

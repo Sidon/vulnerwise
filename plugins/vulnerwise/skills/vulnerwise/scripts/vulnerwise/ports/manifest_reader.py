@@ -13,8 +13,8 @@ from vulnerwise.domain.package import Package
 class ManifestKind(enum.Enum):
     """Define a precedência: lock > ambiente (pip freeze) > declaração."""
 
-    DECLARED = "declarado"
-    ENVIRONMENT = "ambiente"
+    DECLARED = "declared"
+    ENVIRONMENT = "environment"
     LOCK = "lock"
 
 

@@ -17,7 +17,7 @@ def test_affected_uses_highest_cvss_and_flags_divergence() -> None:
     r = assess(Status.AFFECTED, (MED, CRIT), KevStatus.NOT_LISTED, Usage.UNKNOWN)
     assert r.level is RiskLevel.CRITICAL
     assert r.cvss == CRIT
-    assert any("divergem" in x for x in r.reasons)
+    assert any("disagree" in x for x in r.reasons)
 
 
 def test_kev_escalates_to_critical() -> None:
@@ -29,7 +29,7 @@ def test_kev_escalates_to_critical() -> None:
 def test_kev_unknown_is_stated_not_assumed() -> None:
     r = assess(Status.AFFECTED, (MED,), KevStatus.UNKNOWN, Usage.UNKNOWN)
     assert r.level is RiskLevel.MEDIUM
-    assert any("indeterminada" in x for x in r.reasons)
+    assert any("indeterminate" in x for x in r.reasons)
 
 
 def test_affected_without_cvss_is_indeterminate() -> None:
@@ -45,7 +45,7 @@ def test_not_affected_has_no_risk() -> None:
 def test_usage_is_reported_but_does_not_change_level() -> None:
     r = assess(Status.AFFECTED, (MED,), KevStatus.NOT_LISTED, Usage.PROBABLE)
     assert r.level is RiskLevel.MEDIUM
-    assert any("uso provável" in x for x in r.reasons)
+    assert any("probable usage" in x for x in r.reasons)
 
 
 def test_overall_risk() -> None:

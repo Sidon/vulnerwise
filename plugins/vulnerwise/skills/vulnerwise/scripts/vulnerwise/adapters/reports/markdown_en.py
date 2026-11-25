@@ -95,6 +95,7 @@ class MarkdownEnglishReportWriter:
                 f"> **Degraded mode**: {failed}. The conclusion is limited and "
                 "must not be interpreted as absence of vulnerabilities.",
             ]
+        out.append("")
         out += [*self._summary(report), *self._findings(report)]
         out += [*self._unresolved(report), *self._remediation(report)]
         out += [*self._code(report), *self._sources(report), *self._limitations(report)]
@@ -129,7 +130,7 @@ class MarkdownEnglishReportWriter:
                 "Confirmed vulnerabilities",
                 (
                     f"{len(affected)} in "
-                    f"{len({finding.package.name for finding in affected})} packages"
+                    + _n(len({finding.package.name for finding in affected}), "package", "packages")
                     if affected
                     else "none confirmed"
                 ),
@@ -156,9 +157,9 @@ class MarkdownEnglishReportWriter:
             rows.append(("Probable code usage", ", ".join(sorted(probable))))
         if report.code_issues:
             counts = ", ".join(
-                f"{level.value.lower()}: "
-                f"{sum(issue.severity is level for issue in report.code_issues)}"
+                f"{level.value.lower()}: {count}"
                 for level in IssueLevel
+                if (count := sum(issue.severity is level for issue in report.code_issues))
             )
             rows.append(
                 (

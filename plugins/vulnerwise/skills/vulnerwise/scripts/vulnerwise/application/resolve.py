@@ -56,7 +56,7 @@ def _resolve_unit(results: list[ManifestResult], warnings: list[str]) -> list[Pa
 
     if by_kind[ManifestKind.ENVIRONMENT] and by_kind[ManifestKind.LOCK]:
         locks = ", ".join(r.source for r in by_kind[ManifestKind.LOCK])
-        warnings.append(f"versões do ambiente (pip freeze) prevalecem sobre {locks}")
+        warnings.append(f"environment versions (pip freeze) take precedence over {locks}")
 
     out: list[Package] = []
     for r in authority:
@@ -72,8 +72,8 @@ def _resolve_unit(results: list[ManifestResult], warnings: list[str]) -> list[Pa
     for name, entries in declared.items():
         if name not in resolved:
             warnings.append(
-                f"{name} declarado em {entries[0].evidence} não consta em {sources} "
-                "(lock desatualizado ou marcador de plataforma); usada a declaração"
+                f"{name} declared in {entries[0].evidence} is missing from {sources} "
+                "(outdated lock or platform marker); using the declaration"
             )
             out.extend(_pick_declared(entries))
     return _dedupe(out)
