@@ -17,26 +17,19 @@ Working rules (from CLAUDE.md and how the project has run so far):
 |---|---|
 | Stage 1 (import, rename, layout, MIT) | Done, commit `928ed15` |
 | Proposal and CLAUDE.md | Done, commit `5b3d612` |
-| Stage 2 (English default) | **In progress, uncommitted.** See below |
-| Tests | 175 pass |
+| Stage 2 (English default) | Done, commits `f13a6b3` (2a), `379c8b6` (2b), `de20ce7` (2c), `58ed7a4` (2d) |
+| Execution plan | Commit `db47b6d` |
+| Tests | 179 pass |
 | Remote / push | None yet. Only in stage 6 |
 
-Already done in the working tree for stage 2:
-
-- `cli.py`: module docstring, `--help` texts and CLI errors in English; new `--lang en|pt-BR` (default `en`).
-- New `adapters/reports/markdown_en.py` (`MarkdownEnglishReportWriter`); `markdown_pt.py` renamed class `MarkdownPortugueseReportWriter`.
-- `SKILL.md` rewritten in English.
-- Tests: English default heading, `--lang pt-BR` path, English error message.
-
-Still in Portuguese:
-
-- Every message produced below the report writers: manifest reader warnings (`requirements.py`, `setup_files.py`, `pyproject.py`, `locks.py`), resolution warnings (`application/resolve.py`), evaluation reasons (`domain/evaluation.py`, `domain/report.py`), source and infra details (`http.py`, `nvd.py`, `pip_audit.py`, `usage.py`), remediation comments (`remediation.py`). These reach the default Markdown report and the JSON report.
-- `reference/fontes.md`, `reference/limitacoes.md`, `reference/relatorio.md` (names and content).
-- Docstrings and comments across `scripts/vulnerwise/`.
+Next: stage 3 (README).
 
 ## v0.1: Python, publish-ready
 
-### Stage 2: English by default
+### Stage 2: English by default ✅
+
+Done on 2026-11-25. Outcome beyond the original plan: the domain enum labels (risk level, status, KEV, usage, source state, pin kind) were Portuguese too and reached the English report and the JSON `label` fields; they are now English and the pt-BR writer translates them. The guard test is `tests/test_language.py`.
+
 
 Split into four small commits so each diff stays reviewable.
 
