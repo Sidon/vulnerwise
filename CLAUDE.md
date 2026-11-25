@@ -41,4 +41,4 @@ The evidence principles in docs/PROPOSAL.md are enforced by tests. Keep them:
 - a failed required source makes the report degraded;
 - cite the source and its original query date;
 - KEV absence reads "not in the catalog";
-- probable usage never changes the risk level.
+- probable usage and EPSS never change the risk level; a low EPSS is never "not exploited".

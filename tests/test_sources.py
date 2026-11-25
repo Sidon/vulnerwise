@@ -12,6 +12,7 @@ import pytest
 
 from vulnerwise.adapters.infra.cache import CachedFetcher, JsonFileCache, combine_states
 from vulnerwise.adapters.infra.http import NetworkError, OfflineTransport, UrllibTransport
+from vulnerwise.adapters.sources.epss import EPSS_URL, EpssPrediction, chunks, parse_epss
 from vulnerwise.adapters.sources.kev import KEV_URL, KevCatalog
 from vulnerwise.adapters.sources.nvd import NvdSeverity, parse_nvd
 from vulnerwise.adapters.sources.osv import OSV_API, OsvSource, parse_osv
@@ -286,6 +287,73 @@ def test_nvd_rate_limit_and_api_key(tmp_path: Path) -> None:
     assert transport.calls[-1][2] == {"apiKey": "segredo"}
 
 
+# --- EPSS ------------------------------------------------------------------
+
+EPSS_CVES = ["CVE-2020-14343", "CVE-2020-1747", "CVE-2021-44228", "CVE-2099-99999"]
+
+
+def epss_url(cves: list[str]) -> str:
+    return f"{EPSS_URL}?cve={','.join(cves)}&limit={len(cves)}"
+
+
+def epss_transport() -> FakeTransport:
+    return FakeTransport(gets={epss_url(EPSS_CVES): load("epss.json")})
+
+
+def test_parse_epss_real_response() -> None:
+    parsed = parse_epss(load("epss.json"))
+    assert parsed["CVE-2021-44228"] == [0.99999, 1.0, "2026-11-25"]
+    assert "CVE-2099-99999" not in parsed  # the API omits CVEs without a score
+
+
+def test_epss_chunks_respect_parameter_size_and_count() -> None:
+    many = [f"CVE-2024-{i:05d}" for i in range(250)]
+    batches = list(chunks(many))
+    assert [c for b in batches for c in b] == many
+    assert all(len(",".join(b)) <= 2000 and len(b) <= 100 for b in batches)
+    long = [f"CVE-2024-{i:0150d}" for i in range(30)]
+    assert all(len(",".join(b)) <= 2000 for b in chunks(long))
+    assert len(list(chunks(long))) > 1
+
+
+def test_epss_one_request_then_cache(tmp_path: Path) -> None:
+    clock = Clock()
+    transport = epss_transport()
+    epss = EpssPrediction(transport, fetcher(tmp_path, clock))
+    status, scores, checked = epss.predict(set(EPSS_CVES))
+    assert len(transport.calls) == 1
+    assert scores["CVE-2020-1747"].percentile == 0.92554
+    assert scores["CVE-2020-1747"].date == "2026-11-25"
+    assert "CVE-2099-99999" not in scores and "CVE-2099-99999" in checked
+    assert status.state is SourceState.OK and status.retrieved_at == T0
+    assert "4 CVEs checked, 3 with a score" in status.detail
+
+    clock.now = T0 + timedelta(hours=1)
+    status, scores, checked = epss.predict(set(EPSS_CVES))
+    assert len(transport.calls) == 1  # all from the cache, including the CVE without a score
+    assert status.state is SourceState.CACHED and len(scores) == 3 and len(checked) == 4
+
+
+def test_epss_offline_uses_stale_cache_with_original_date(tmp_path: Path) -> None:
+    clock = Clock()
+    EpssPrediction(epss_transport(), fetcher(tmp_path, clock)).predict(set(EPSS_CVES))
+    clock.now = T0 + timedelta(days=3)
+    offline = EpssPrediction(OfflineTransport(), fetcher(tmp_path, clock, offline=True))
+    status, scores, _ = offline.predict(set(EPSS_CVES))
+    assert status.state is SourceState.STALE and status.retrieved_at == T0
+    assert len(scores) == 3
+    assert not status.degraded  # EPSS is optional
+
+
+def test_epss_failure_without_cache_is_unavailable_not_degraded(tmp_path: Path) -> None:
+    status, scores, checked = EpssPrediction(FakeTransport(), fetcher(tmp_path, Clock())).predict(
+        {"CVE-2020-1747"}
+    )
+    assert status.state is SourceState.UNAVAILABLE
+    assert scores == {} and checked == frozenset()
+    assert not status.degraded and not status.required
+
+
 # --- pip-audit ---------------------------------------------------------------
 
 
@@ -374,3 +442,24 @@ def test_pip_audit_partial_when_one_batch_fails() -> None:
     assert res.status.state is SourceState.PARTIAL
     assert "1 of 2 runs failed" in res.status.detail
     assert res.vulnerabilities
+
+
+def test_end_to_end_with_epss(tmp_path: Path) -> None:
+    f = fetcher(tmp_path, Clock())
+    audit = AuditProject(
+        [OsvSource(osv_transport(), f)],
+        kev=KevCatalog(FakeTransport(gets={KEV_URL: load("kev.json")}), f),
+        epss=EpssPrediction(
+            FakeTransport(gets={epss_url(["CVE-2020-1747"]): load("epss.json")}), f
+        ),
+    )
+    m = ManifestResult(
+        "requirements.txt",
+        ManifestKind.DECLARED,
+        [Package("PyYAML", Version.from_spec("==5.3"), "requirements.txt", line=1)],
+    )
+    report = audit.run("demo", [m])
+    [finding] = report.findings
+    assert finding.epss is not None and finding.epss.cve == "CVE-2020-1747"
+    assert finding.risk.level is RiskLevel.CRITICAL
+    assert any(s.name == "FIRST EPSS" for s in report.sources)

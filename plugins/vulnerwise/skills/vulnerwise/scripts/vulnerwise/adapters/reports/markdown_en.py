@@ -22,6 +22,8 @@ LIMITATIONS = (
     "No result is not proof that vulnerabilities are absent: the conclusion is limited "
     "to the sources consulted, at the stated dates, and to the versions identified.",
     "A CVE absent from CISA KEV is not proven unexploited; it is only absent from the catalog.",
+    "EPSS is a prediction, not evidence: a low score is a low predicted probability of "
+    "exploitation, not proof that the flaw is not exploited. It never changes the risk level.",
     '"Probable usage" means the package is imported, not that the vulnerable function is '
     "called or that the flaw is exploitable.",
     "Floating and unknown versions are indeterminate. Pin versions or use a lock file.",
@@ -67,6 +69,14 @@ def _kev(finding: Finding) -> str:
     if finding.kev is KevStatus.NOT_LISTED:
         return "not listed"
     return "?"
+
+
+def _epss(finding: Finding) -> str:
+    if finding.epss is not None:
+        return f"{finding.epss.score:.3f} (p{int(finding.epss.percentile * 100)})"
+    if not finding.vulnerability.cve_ids:
+        return "no CVE"  # EPSS scores CVEs only
+    return "no score" if finding.epss_checked else "?"
 
 
 def _usage(finding: Finding) -> str:
@@ -196,6 +206,7 @@ class MarkdownEnglishReportWriter:
             "IDs",
             "CVSS",
             "KEV",
+            "EPSS",
             "Fixed in",
             "Status",
             "Usage",
@@ -210,6 +221,7 @@ class MarkdownEnglishReportWriter:
                 _ids(finding),
                 _cvss(finding),
                 _kev(finding),
+                _epss(finding),
                 finding.fixed_version or "no published fix",
                 finding.status.value,
                 _usage(finding),
@@ -220,6 +232,12 @@ class MarkdownEnglishReportWriter:
         out += _table(header, rows)
         if any(severity_divergence(finding.vulnerability.cvss) for finding in report.findings):
             out += ["", "† Sources disagree on severity; the highest score was used."]
+        if any(finding.epss is not None for finding in report.findings):
+            out += [
+                "",
+                "EPSS: FIRST's predicted probability of exploitation in the next 30 days "
+                "(pNN = percentile). A low value is not evidence that the flaw is not exploited.",
+            ]
         out += ["", "### Details", ""]
         for number, finding in enumerate(report.findings[:MAX_DETAILS], start=1):
             vulnerability = finding.vulnerability
@@ -241,6 +259,12 @@ class MarkdownEnglishReportWriter:
             out.append(
                 f"   - Evaluation: {finding.reason}. Risk: {'; '.join(finding.risk.reasons)}."
             )
+            if finding.epss is not None:
+                epss = finding.epss
+                out.append(
+                    f"   - EPSS: {epss.score:.3f}, percentile {int(epss.percentile * 100)} "
+                    f"({epss.cve}, model date {epss.date}); a prediction, not evidence."
+                )
             if consulted:
                 out.append(f"   - Consulted: {consulted}.")
             if refs:

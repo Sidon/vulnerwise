@@ -3,10 +3,11 @@ from __future__ import annotations
 from typing import Any
 
 from conftest import cvss
-from fakes import NOW, FakeKev, FakeSeverity, FakeSource, FakeUsage
+from fakes import NOW, FakeEpss, FakeKev, FakeSeverity, FakeSource, FakeUsage
 from vulnerwise.application import AuditProject, resolve
 from vulnerwise.domain import (
     AffectedRange,
+    EpssScore,
     KevStatus,
     Package,
     PinKind,
@@ -235,3 +236,66 @@ def test_unknown_version_packages_are_unresolved() -> None:
     [u] = report.unresolved
     assert u.package.version.pin is PinKind.UNKNOWN
     assert u.reason == "version not identified"
+
+
+# --- EPSS ----------------------------------------------------------------------
+
+
+def _epss(cve: str, percentile: float, score: float = 0.1) -> EpssScore:
+    return EpssScore(cve, score, percentile, "2026-11-24")
+
+
+def _three_criticals() -> tuple[ManifestResult, list[Vulnerability]]:
+    m = manifest("uv.lock", ManifestKind.LOCK, ("a", "1.0"), ("b", "1.0"), ("c", "1.0"))
+    vulns = [
+        vuln("CVE-2024-1", "a", "2.0", cvss=(V98,)),
+        vuln("CVE-2024-2", "b", "2.0", cvss=(V98,)),
+        vuln("CVE-2024-3", "c", "2.0", cvss=(V98,)),
+    ]
+    return m, vulns
+
+
+def test_epss_orders_after_kev_and_before_cvss_without_changing_risk() -> None:
+    m, vulns = _three_criticals()
+    epss = FakeEpss(
+        {"CVE-2024-1": _epss("CVE-2024-1", 0.10), "CVE-2024-2": _epss("CVE-2024-2", 0.99)}
+    )
+    report = audit(FakeSource(vulns=vulns), kev=FakeKev(frozenset({"CVE-2024-3"})), epss=epss).run(
+        "p", [m]
+    )
+    # KEV first (no EPSS), then the higher EPSS percentile, then the lower one.
+    assert [f.vulnerability.id for f in report.findings] == [
+        "CVE-2024-3",
+        "CVE-2024-2",
+        "CVE-2024-1",
+    ]
+    assert {f.risk.level for f in report.findings} == {RiskLevel.CRITICAL}
+    without = audit(FakeSource(vulns=vulns), kev=FakeKev(frozenset({"CVE-2024-3"}))).run("p", [m])
+    assert [f.risk for f in without.findings] == [f.risk for f in report.findings]
+
+
+def test_epss_takes_highest_cve_and_marks_missing_scores() -> None:
+    m = manifest("uv.lock", ManifestKind.LOCK, ("a", "1.0"), ("b", "1.0"))
+    vulns = [
+        vuln("CVE-2024-1", "a", "2.0", "CVE-2024-9", cvss=(V98,)),
+        vuln("CVE-2024-2", "b", "2.0", cvss=(V98,)),
+        vuln("GHSA-xxxx", "b", "2.0", cvss=(V59,)),
+    ]
+    epss = FakeEpss(
+        {"CVE-2024-1": _epss("CVE-2024-1", 0.2), "CVE-2024-9": _epss("CVE-2024-9", 0.8)}
+    )
+    report = audit(FakeSource(vulns=vulns), kev=FakeKev(), epss=epss).run("p", [m])
+    by_id = {f.vulnerability.id: f for f in report.findings}
+    assert by_id["CVE-2024-1"].epss == _epss("CVE-2024-9", 0.8)
+    assert by_id["CVE-2024-2"].epss is None and by_id["CVE-2024-2"].epss_checked
+    assert by_id["GHSA-xxxx"].epss is None and not by_id["GHSA-xxxx"].epss_checked  # no CVE
+
+
+def test_epss_failure_is_not_degraded() -> None:
+    m, vulns = _three_criticals()
+    report = audit(
+        FakeSource(vulns=vulns), kev=FakeKev(), epss=FakeEpss(state=SourceState.UNAVAILABLE)
+    ).run("p", [m])
+    assert not report.degraded
+    assert all(f.epss is None and not f.epss_checked for f in report.findings)
+    assert any(s.name == "FakeEPSS" and s.state is SourceState.UNAVAILABLE for s in report.sources)

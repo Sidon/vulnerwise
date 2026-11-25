@@ -4,7 +4,7 @@
 
 Plugin do Claude Code que responde uma pergunta sobre um projeto Python: **quais dependências têm vulnerabilidades conhecidas, qual o risco de cada uma e o que exatamente devo mudar?**
 
-A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida e indicação de exploração vem de uma fonte identificada, com a data da consulta. Quando não é possível saber algo, o relatório diz isso:
+A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida, indicação de exploração e nota EPSS vem de uma fonte identificada, com a data da consulta. Quando não é possível saber algo, o relatório diz isso:
 
 - uma restrição flutuante como `requests>=2.0` fica **indeterminada** se a faixa admitir uma versão afetada, nunca "segura";
 - uma CVE fora da CISA KEV "não consta no catálogo", o que não quer dizer "não explorada";
@@ -66,6 +66,7 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | `--freeze-file ARQUIVO` | Audita a saída do `pip freeze`; `-` lê da entrada padrão |
 | `--offline` | Não acessa a rede; usa só o cache |
 | `--no-nvd` | Não consulta o NVD para notas CVSS ausentes |
+| `--no-epss` | Não consulta o FIRST EPSS |
 | `--no-pip-audit` | Não roda o pip-audit, mesmo se estiver instalado |
 | `--no-usage` | Não procura imports no código |
 | `--bandit` | Roda o Bandit no código, se estiver instalado |
@@ -98,11 +99,13 @@ Trecho de uma execução real em [examples/vulnerable-project](examples/vulnerab
 ```
 
 ```markdown
-| # | Risk | Package | Version | IDs | CVSS | KEV | Fixed in | Status | Usage | Evidence |
+| # | Risk | Package | Version | IDs | CVSS | KEV | EPSS | Fixed in | Status | Usage | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Critical | pillow | 8.0.0 | CVE-2023-4863 (… GHSA-j7hp-h8jx-5ppr …) | 8.8 (v3.1, OSV.dev (GHSA)) | **Yes** | 10.0.1 | affected | probable (app.py:13) | requirements.txt:7 |
-| 2 | Critical | pillow | 8.0.0 | CVE-2021-25289 (… GHSA-57h3-9rgr-c24m …) | 9.8 (v3.1, OSV.dev (GHSA)) | not listed | 8.1.1 | affected | probable (app.py:13) | requirements.txt:7 |
+| 1 | Critical | pillow | 8.0.0 | CVE-2023-4863 (… GHSA-j7hp-h8jx-5ppr …) | 8.8 (v3.1, OSV.dev (GHSA)) | **Yes** | 0.528 (p99) | 10.0.1 | affected | probable (app.py:13) | requirements.txt:7 |
+| 2 | Critical | django | 3.2.5 | CVE-2022-34265 (… GHSA-p64x-8rxx-wf6q …) | 9.8 (v3.1, OSV.dev (GHSA)) | not listed | 0.213 (p98) | 3.2.14 | affected | import not found | requirements.txt:8 |
 ```
+
+Dentro de um nível de risco, a KEV vem primeiro, depois o percentil EPSS, depois o CVSS: a linha do django fica acima de outros achados 9.8 porque a probabilidade prevista de exploração é maior. O EPSS nunca altera o nível em si.
 
 O relatório completo continua com todos os achados e seus detalhes, as dependências cuja versão não pôde ser determinada (aqui, `pytest>=6`, com um piso sugerido), uma tabela de correção com comandos para pip, poetry e uv, as fontes consultadas com suas datas e as limitações.
 
@@ -122,10 +125,11 @@ Em cada diretório, o `pip freeze` prevalece sobre o lock file, que prevalece so
 |---|---|---|
 | [OSV.dev](https://osv.dev) | Advisories (inclui os da PyPA e do GitHub) | sim |
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Exploração ativa conhecida | sim |
+| [FIRST EPSS](https://www.first.org/epss/) | Probabilidade prevista de exploração nos próximos 30 dias; ordena os achados, nunca altera o nível de risco | não |
 | [NVD](https://nvd.nist.gov) | CVSS quando o OSV não traz nota utilizável | não |
 | pip-audit, Bandit | Verificações extras, só se estiverem instalados | não |
 
-As respostas ficam em cache (consultas ao OSV por 6 h, registros do OSV por 7 dias, KEV e NVD por 24 h). Se a rede falhar, é usado o cache vencido e o relatório fica marcado como degradado. Dados do cache mantêm a data da consulta original.
+As respostas ficam em cache (consultas ao OSV por 6 h, registros do OSV por 7 dias, KEV, EPSS e NVD por 24 h). Se a rede falhar, é usado o cache vencido e o relatório fica marcado como degradado. Dados do cache mantêm a data da consulta original.
 
 `--offline` usa só o cache. Para prepará-lo, rode a mesma auditoria uma vez com rede; sem cache, a execução offline sai degradada e com código 3.
 
@@ -136,6 +140,7 @@ Sem chave, o NVD aceita 5 requisições a cada 30 s, então a CLI consulta no m�
 - Só PyPI. Pacotes do sistema, imagens de contêiner e outros índices não são avaliados.
 - Sem lock file nem `pip freeze`, as dependências transitivas não são conhecidas.
 - Marcadores de ambiente não são avaliados: a dependência é auditada mesmo que não se aplique à sua plataforma.
+- O EPSS prevê a exploração de uma CVE em geral, não no seu projeto. Uma nota baixa não é evidência de que a falha não é explorada.
 - "Uso provável" significa que o pacote é importado. Não prova que o código vulnerável é alcançável, e nunca altera o nível de risco.
 - A versão corrigida sugerida não é verificada contra advisories que não afetam a versão atual. Rode a auditoria de novo depois de atualizar.
 

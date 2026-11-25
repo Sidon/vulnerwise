@@ -1,6 +1,6 @@
 ---
 name: vulnerwise
-description: 'Audit known vulnerabilities (CVE, GHSA, PYSEC) in a Python project''s dependencies, including fixed versions, CVSS, CISA KEV, and remediation commands for pip, poetry, and uv. Use when: "do my Python dependencies have CVEs?", audit requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, setup.py or pip freeze output, check whether a Python package is vulnerable, or find unsafe code patterns with Bandit.'
+description: 'Audit known vulnerabilities (CVE, GHSA, PYSEC) in a Python project''s dependencies, including fixed versions, CVSS, CISA KEV, FIRST EPSS, and remediation commands for pip, poetry, and uv. Use when: "do my Python dependencies have CVEs?", audit requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, setup.py or pip freeze output, check whether a Python package is vulnerable, or find unsafe code patterns with Bandit.'
 argument-hint: 'Project or manifest path (optional: --freeze-file, --offline, --bandit)'
 ---
 
@@ -31,7 +31,8 @@ Use options according to the request:
 - `--lang pt-BR`: when a Portuguese Markdown report is explicitly requested;
 - `--bandit`: when unsafe code patterns are requested (eval, pickle, yaml.load, `shell=True`, secrets);
 - `--offline`: for offline use or when requested; uses cache only;
-- `--no-usage`: for large projects when import scanning is unnecessary.
+- `--no-usage`: for large projects when import scanning is unnecessary;
+- `--no-epss` / `--no-nvd`: when the user asks not to query those optional sources.
 
 The exit code is the first result:
 
@@ -51,12 +52,12 @@ Read the complete generated file before replying. It contains a risk summary, ta
 Reply in the user''s language, beginning with the question they asked. Use this structure:
 
 1. **Summary**: overall risk, confirmed vulnerabilities and affected packages, active exploitation known to KEV, and whether the report is degraded.
-2. **Findings**: the most severe rows (package, version, IDs, CVSS with source, KEV, fixed version, probable usage). Report the total and where the complete list is.
+2. **Findings**: the most severe rows (package, version, IDs, CVSS with source, KEV, EPSS, fixed version, probable usage). Report the total and where the complete list is.
 3. **Indeterminate**: dependencies with floating or unknown versions and what resolves the uncertainty (pinning, lock file, `pip freeze`).
 4. **Remediation**: the remediation table and commands for the package manager detected in the project (pip, poetry, or uv).
 5. **Sources and limits**: consulted sources with dates and limitations relevant to the case.
 
-Every claim must come from the report: IDs, versions, CVSS scores, KEV presence, and fixed versions must be copied with source and query date. If data is absent, say that the source does not publish it. A result with no findings is "no confirmed vulnerability in the consulted sources", limited to the identified versions. A CVE absent from KEV is "not in the catalog". "Probable usage" means the package is imported, not that the flaw is exploitable. In degraded mode, name the unavailable source and limit the conclusion.
+Every claim must come from the report: IDs, versions, CVSS scores, KEV presence, and fixed versions must be copied with source and query date. If data is absent, say that the source does not publish it. A result with no findings is "no confirmed vulnerability in the consulted sources", limited to the identified versions. A CVE absent from KEV is "not in the catalog". EPSS is a predicted probability of exploitation in the next 30 days, with a model date: a low EPSS is "low predicted probability", never "not exploited" or "safe", and it never changes the risk level. "Probable usage" means the package is imported, not that the flaw is exploitable. In degraded mode, name the unavailable source and limit the conclusion.
 
 ### 5. Offer remediation
 

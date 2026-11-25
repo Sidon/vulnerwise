@@ -26,6 +26,7 @@ from vulnerwise.adapters.manifests import default_readers, discover, read_pip_fr
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
 from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
 from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
+from vulnerwise.adapters.sources.epss import EpssPrediction
 from vulnerwise.adapters.sources.kev import KevCatalog
 from vulnerwise.adapters.sources.nvd import NvdSeverity
 from vulnerwise.adapters.sources.osv import OsvSource
@@ -55,6 +56,7 @@ def build_audit(args: argparse.Namespace) -> AuditProject:
     return AuditProject(
         sources,
         kev=KevCatalog(transport, fetcher),
+        epss=None if args.no_epss else EpssPrediction(transport, fetcher),
         severity=severity,
         usage=None if args.no_usage else ImportScanner(root),
         code=BanditAnalyzer(root) if args.bandit else None,
@@ -112,6 +114,7 @@ def _parser() -> argparse.ArgumentParser:
         help="do not access the network; use cache only",
     )
     audit.add_argument("--no-nvd", action="store_true", help="do not query NVD")
+    audit.add_argument("--no-epss", action="store_true", help="do not query FIRST EPSS")
     audit.add_argument("--no-pip-audit", action="store_true", help="do not run pip-audit")
     audit.add_argument("--no-usage", action="store_true", help="do not search for package imports")
     audit.add_argument("--bandit", action="store_true", help="run Bandit on the code if installed")

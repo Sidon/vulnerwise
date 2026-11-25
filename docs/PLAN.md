@@ -20,10 +20,11 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 2 (English default) | Done, commits `f13a6b3` (2a), `379c8b6` (2b), `de20ce7` (2c), `58ed7a4` (2d) |
 | Execution plan | Commit `db47b6d` |
 | Stage 3 (README) | Done; see stage 3 below for the commits |
-| Tests | 181 pass |
-| Remote / push | None yet. Only in stage 6 |
+| Stage 4 (EPSS) | Done; see stage 4 below |
+| Tests | 192 pass |
+| Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Making it public is stage 6 |
 
-Next: stage 4 (EPSS).
+Next: stage 5 (repository hygiene).
 
 ## v0.1: Python, publish-ready
 
@@ -62,7 +63,10 @@ Known issue left for later: fix commands mix subprojects. A package that is dire
 
 Done when: both files cover install, usage, exit codes and limitations, and every command in them has been run once.
 
-### Stage 4: EPSS enrichment
+### Stage 4: EPSS enrichment ✅
+
+Done. What the FIRST docs and a real request confirmed (2026-11-25): endpoint `https://api.first.org/data/v1/epss`, CVEs comma-separated in `cve` (at most 2000 characters), default `limit` 100, 1000 requests/minute without a key, `epss` and `percentile` sent as strings, CVEs without a score omitted. The adapter sends at most 100 CVEs per request with `limit` set, and caches each CVE for 24 h, including "no score". A finding shows the highest-percentile EPSS among its CVEs; "no CVE" when it has none. The FIRST terms of use still need checking for the fixture attribution (stage 5).
+
 
 Design, following the existing hexagonal layout:
 

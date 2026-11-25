@@ -6,7 +6,7 @@
 |---|---|
 | Degraded mode notice | Shown at the top when a required source (OSV.dev, CISA KEV) was unavailable, partial, or only available from stale cache. |
 | Risk summary | Overall risk, dependency counts (direct/transitive, pinned/floating/unknown), confirmed, indeterminate, active exploitation, probable usage, unsafe code patterns (Bandit) and manifests read. |
-| Vulnerabilities in pinned versions | One row per package × vulnerability pair, sorted by risk, then KEV, then CVSS. Followed by "Details" with the source summary, evaluation reason, risk reasons, query date and links. |
+| Vulnerabilities in pinned versions | One row per package × vulnerability pair, sorted by risk, then KEV, then EPSS percentile, then CVSS. Followed by "Details" with the source summary, evaluation reason, risk reasons, EPSS with its model date, query date and links. |
 | Dependencies with no determined version | One row per dependency with a range (`>=`, `~=`, Poetry `^`) or no version: how many advisories the range allows, highest CVSS, how many are in KEV, and a suggested lower bound. |
 | How to remediate | Target version per package and commands for pip, poetry and uv; marks the package manager detected in the project (`poetry.lock`, `uv.lock`). |
 | Unsafe code patterns (Bandit) | Only with `--bandit`. High and medium severity in a table; low severity only counted. Does not change the dependency risk. |
@@ -37,6 +37,7 @@ Published CVSS and the risk level of this analysis are kept separate.
 - † in the CVSS column: the sources disagree on severity; the highest was used.
 - Overall risk: the most severe confirmed finding. No confirmed finding but an indeterminate dependency or a degraded source: Indeterminate. Only a complete analysis gives "No confirmed vulnerability".
 - KEV: "Yes" (in the catalog), "not listed" (not in the catalog, which does not prove the absence of exploitation), "?" (KEV not queried).
+- EPSS: FIRST's predicted probability that the CVE is exploited in the next 30 days, shown as `score (pNN)` where `pNN` is the percentile. With several CVEs in one finding, the highest percentile is shown. "no score": FIRST publishes none; "no CVE": the finding has no CVE ID, and EPSS scores CVEs only; "?": EPSS not queried. EPSS is a prediction, not evidence: a low value never means "not exploited", and it never changes the risk level.
 - Usage: "probable (file:line)" when the package is imported; "import not found"; "not directly imported" for transitive dependencies; "—" when not checked. Usage never changes the risk level.
 
 ## JSON (`--format json`, `schema_version` "1")
@@ -49,7 +50,7 @@ Machine-readable values are lowercase identifiers. Fields named `label` or `*_la
 | `degraded` | `true` if a required source failed |
 | `counts` | `packages`, `findings`, `affected`, `unresolved_packages`, `not_affected` |
 | `packages[]` | `name`, `spec`, `pin` (`pinned`/`floating`/`unknown`), `version`, `direct`, `group`, `evidence` |
-| `findings[]` | `package`, `id`, `aliases`, `cves`, `summary`, `status` (`affected`/`indeterminate`), `reason`, `fixed_version`, `cvss[]`, `risk` (`level`, `label`, `reasons`, `cvss`), `kev` (`listed`/`not_listed`/`unknown`), `usage` (`probable`/`not_found`/`unknown`), `usage_evidence`, `references`, `sources[]` (`name`, `url`, `retrieved_at`, `from_cache`) |
+| `findings[]` | `package`, `id`, `aliases`, `cves`, `summary`, `status` (`affected`/`indeterminate`), `reason`, `fixed_version`, `cvss[]`, `risk` (`level`, `label`, `reasons`, `cvss`), `kev` (`listed`/`not_listed`/`unknown`), `epss` (`cve`, `score`, `percentile`, `date`, or `null`), `epss_checked` (`true` when EPSS was queried for every CVE of the finding), `usage` (`probable`/`not_found`/`unknown`), `usage_evidence`, `references`, `sources[]` (`name`, `url`, `retrieved_at`, `from_cache`) |
 | `unresolved[]` | `package`, `reason`, `max_cvss`, `kev_count`, `suggested_floor` and the full list of `findings` |
 | `remediation` | `upgrades[]` (`package`, `current`, `target`, `direct`, `fixes`, `without_fix`) and `commands` (`pip`, `poetry`, `uv`) |
 | `code_issues[]` | `file`, `line`, `rule`, `title`, `severity`, `confidence`, `text`, `cwe`, `url` |

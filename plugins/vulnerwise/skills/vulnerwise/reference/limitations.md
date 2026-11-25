@@ -16,6 +16,7 @@
 - Floating versions are never "affected" or "safe": the analysis says whether the range allows affected versions. `!=` exclusions are ignored (this widens the range, a conservative stance).
 - The suggested fixed version is the lowest one outside the affected ranges of the current findings. It is not checked against advisories that do not affect the current version; re-run the audit after upgrading.
 - Alias merging joins everything that shares any ID. When a source groups distinct CVEs under one ID (pip-audit does this for some PYSEC records), they become a single finding; every ID is still listed.
+- EPSS is a statistical prediction for the CVE in general, not for this project. A low score is a low predicted probability, not evidence that the flaw is not exploited. It orders findings within a risk level and never changes the level. Advisories without a CVE have no EPSS score.
 - The risk level does not consider exposure, authentication, configuration or the advisory's preconditions. It combines published CVSS and KEV; project context is left to whoever reads the report.
 - Evaluation reasons, source details and warnings are in English in every report language.
 

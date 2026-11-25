@@ -7,11 +7,18 @@ from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.package import Package, PinKind, Version
 from vulnerwise.domain.risk import RiskLevel, RiskScore, assess, overall_risk
 from vulnerwise.domain.status import KevStatus, Status, Usage
-from vulnerwise.domain.vulnerability import AffectedRange, CvssScore, SourceRef, Vulnerability
+from vulnerwise.domain.vulnerability import (
+    AffectedRange,
+    CvssScore,
+    EpssScore,
+    SourceRef,
+    Vulnerability,
+)
 
 __all__ = [
     "AffectedRange",
     "CvssScore",
+    "EpssScore",
     "Finding",
     "KevStatus",
     "Package",

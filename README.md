@@ -4,7 +4,7 @@
 
 A Claude Code plugin that answers one question about a Python project: **which dependencies have known vulnerabilities, how risky are they, and what exactly should I change?**
 
-It answers with evidence. Every ID, CVSS score, fixed version and exploitation flag comes from a named source with its query date. When it cannot know something, the report says so:
+It answers with evidence. Every ID, CVSS score, fixed version, exploitation flag and EPSS score comes from a named source with its query date. When it cannot know something, the report says so:
 
 - a floating constraint such as `requests>=2.0` is **indeterminate** if the range allows an affected version, never "safe";
 - a CVE missing from CISA KEV is "not in the catalog", not "not exploited";
@@ -64,6 +64,7 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | `--freeze-file FILE` | Audit `pip freeze` output; `-` reads stdin |
 | `--offline` | Never touch the network; use the cache only |
 | `--no-nvd` | Do not query NVD for missing CVSS scores |
+| `--no-epss` | Do not query FIRST EPSS |
 | `--no-pip-audit` | Do not run pip-audit even if it is installed |
 | `--no-usage` | Do not scan the code for imports |
 | `--bandit` | Run Bandit on the code, if it is installed |
@@ -96,11 +97,13 @@ Excerpt from a real run on [examples/vulnerable-project](examples/vulnerable-pro
 ```
 
 ```markdown
-| # | Risk | Package | Version | IDs | CVSS | KEV | Fixed in | Status | Usage | Evidence |
+| # | Risk | Package | Version | IDs | CVSS | KEV | EPSS | Fixed in | Status | Usage | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Critical | pillow | 8.0.0 | CVE-2023-4863 (… GHSA-j7hp-h8jx-5ppr …) | 8.8 (v3.1, OSV.dev (GHSA)) | **Yes** | 10.0.1 | affected | probable (app.py:13) | requirements.txt:7 |
-| 2 | Critical | pillow | 8.0.0 | CVE-2021-25289 (… GHSA-57h3-9rgr-c24m …) | 9.8 (v3.1, OSV.dev (GHSA)) | not listed | 8.1.1 | affected | probable (app.py:13) | requirements.txt:7 |
+| 1 | Critical | pillow | 8.0.0 | CVE-2023-4863 (… GHSA-j7hp-h8jx-5ppr …) | 8.8 (v3.1, OSV.dev (GHSA)) | **Yes** | 0.528 (p99) | 10.0.1 | affected | probable (app.py:13) | requirements.txt:7 |
+| 2 | Critical | django | 3.2.5 | CVE-2022-34265 (… GHSA-p64x-8rxx-wf6q …) | 9.8 (v3.1, OSV.dev (GHSA)) | not listed | 0.213 (p98) | 3.2.14 | affected | import not found | requirements.txt:8 |
 ```
+
+Within a risk level, KEV comes first, then the EPSS percentile, then CVSS: the django row ranks above other 9.8 findings because its predicted probability of exploitation is higher. EPSS never changes the level itself.
 
 The full report continues with every finding and its details, the dependencies whose version could not be determined (here `pytest>=6`, with a suggested lower bound), a remediation table with pip, poetry and uv commands, the sources consulted with their dates, and the limitations.
 
@@ -120,10 +123,11 @@ Within each directory, `pip freeze` takes precedence over a lock file, which tak
 |---|---|---|
 | [OSV.dev](https://osv.dev) | Advisories (includes PyPA and GitHub advisories) | yes |
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known active exploitation | yes |
+| [FIRST EPSS](https://www.first.org/epss/) | Predicted probability of exploitation in the next 30 days; orders findings, never changes the risk level | no |
 | [NVD](https://nvd.nist.gov) | CVSS when OSV has no usable score | no |
 | pip-audit, Bandit | Extra checks, only if installed | no |
 
-Responses are cached (OSV queries 6 h, OSV records 7 days, KEV and NVD 24 h). When the network fails, a stale cache entry is used and the report is marked degraded. Cached data keeps its original query date.
+Responses are cached (OSV queries 6 h, OSV records 7 days, KEV, EPSS and NVD 24 h). When the network fails, a stale cache entry is used and the report is marked degraded. Cached data keeps its original query date.
 
 `--offline` uses the cache only. Run the same audit once with network access to prepare it; with no cache, an offline run is degraded and exits with code 3.
 
@@ -134,6 +138,7 @@ NVD allows 5 requests per 30 s without a key, so the CLI looks up at most 10 CVE
 - PyPI only. System packages, container images and other indexes are not evaluated.
 - Without a lock file or `pip freeze`, transitive dependencies are unknown.
 - Environment markers are not evaluated: a dependency is audited even if it does not apply to your platform.
+- EPSS predicts exploitation of a CVE in general, not in your project. A low score is not evidence that the flaw is not exploited.
 - "Probable usage" means the package is imported. It is not evidence that the vulnerable code is reachable, and it never changes the risk level.
 - The suggested fixed version is not checked against advisories that do not affect your current version. Re-run the audit after upgrading.
 - Evaluation reasons and warnings are in English in every report language.

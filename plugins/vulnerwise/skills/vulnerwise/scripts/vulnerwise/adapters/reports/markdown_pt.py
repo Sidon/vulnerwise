@@ -23,6 +23,9 @@ LIMITATIONS = (
     "às fontes consultadas, na data indicada, e às versões efetivamente identificadas.",
     "Uma CVE fora da CISA KEV não está demonstrada como não explorada; apenas não consta "
     "no catálogo.",
+    "O EPSS é uma previsão, não uma evidência: uma nota baixa indica baixa probabilidade "
+    "prevista de exploração, não prova que a falha não é explorada. Ele nunca altera o "
+    "nível de risco.",
     '"Uso provável" indica que o pacote é importado no código; não demonstra que a função '
     "vulnerável é chamada nem que a falha é explorável.",
     "Versões flutuantes e desconhecidas geram resultado indeterminado. Fixe versões ou "
@@ -96,6 +99,14 @@ def _cvss(f: Finding) -> str:
 
 def _kev(f: Finding) -> str:
     return {KevStatus.LISTED: "**Sim**", KevStatus.NOT_LISTED: "não consta"}.get(f.kev, "?")
+
+
+def _epss(f: Finding) -> str:
+    if f.epss is not None:
+        return f"{f.epss.score:.3f} (p{int(f.epss.percentile * 100)})"
+    if not f.vulnerability.cve_ids:
+        return "sem CVE"  # o EPSS só pontua CVEs
+    return "sem nota" if f.epss_checked else "?"
 
 
 def _usage(f: Finding) -> str:
@@ -221,7 +232,8 @@ class MarkdownPortugueseReportWriter:
         out = ["## Vulnerabilidades em versões fixadas", ""]
         if not report.findings:
             return [*out, "Nenhum achado nas versões fixadas.", ""]
-        header = ("#", "Risco", "Pacote", "Versão", "IDs", "CVSS", "KEV", "Corrigida em",
+        header = ("#", "Risco", "Pacote", "Versão", "IDs", "CVSS", "KEV", "EPSS",
+                  "Corrigida em",
                   "Status", "Uso", "Evidência")  # fmt: skip
         rows = [
             (
@@ -232,6 +244,7 @@ class MarkdownPortugueseReportWriter:
                 _ids(f),
                 _cvss(f),
                 _kev(f),
+                _epss(f),
                 f.fixed_version or "sem correção publicada",
                 _STATUS[f.status],
                 _usage(f),
@@ -242,6 +255,12 @@ class MarkdownPortugueseReportWriter:
         out += _table(header, rows)
         if any(severity_divergence(f.vulnerability.cvss) for f in report.findings):
             out += ["", "† As fontes divergem na severidade; foi adotada a maior nota."]
+        if any(f.epss is not None for f in report.findings):
+            out += [
+                "",
+                "EPSS: probabilidade de exploração nos próximos 30 dias prevista pela FIRST "
+                "(pNN = percentil). Um valor baixo não é evidência de que a falha não é explorada.",
+            ]
         out += ["", "### Detalhes", ""]
         for n, f in enumerate(report.findings[:MAX_DETAILS], start=1):
             v = f.vulnerability
@@ -255,6 +274,12 @@ class MarkdownPortugueseReportWriter:
             out.append(f"{n}. **{v.id}** em {f.package.name} {f.package.version.exact}: "
                        f"{_cell(v.summary) or 'sem resumo na fonte'}")  # fmt: skip
             out.append(f"   - Avaliação: {f.reason}. Risco: {'; '.join(f.risk.reasons)}.")
+            if f.epss is not None:
+                e = f.epss
+                out.append(
+                    f"   - EPSS: {e.score:.3f}, percentil {int(e.percentile * 100)} "
+                    f"({e.cve}, modelo de {e.date}); uma previsão, não uma evidência."
+                )
             if consulted:
                 out.append(f"   - Consultado: {consulted}.")
             if refs:

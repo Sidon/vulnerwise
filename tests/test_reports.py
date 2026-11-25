@@ -4,13 +4,13 @@ import json
 from typing import Any
 
 from conftest import cvss
-from fakes import NOW, FakeKev, FakeSource
+from fakes import NOW, FakeEpss, FakeKev, FakeSource
 from vulnerwise.adapters.reports import remediation
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
 from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
 from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
 from vulnerwise.application import AuditProject
-from vulnerwise.domain import AffectedRange, Package, Version, Vulnerability
+from vulnerwise.domain import AffectedRange, EpssScore, Package, Version, Vulnerability
 from vulnerwise.domain.report import AuditReport, SourceState
 from vulnerwise.ports import ManifestKind, ManifestResult
 
@@ -194,3 +194,64 @@ def test_english_remediation_is_readable() -> None:
     )
     assert "and 3 more" in md
     assert "replacement.\n\n**pip**" in md
+
+
+def _epss_report() -> AuditReport:
+    epss = FakeEpss(
+        {
+            "CVE-2020-1747": EpssScore("CVE-2020-1747", 0.0624, 0.94326, "2026-11-25"),
+            "CVE-2099-1": EpssScore("CVE-2099-1", 0.00043, 0.0512, "2026-11-25"),
+        }
+    )
+    lock = ManifestResult(
+        "uv.lock",
+        ManifestKind.LOCK,
+        [
+            Package("pyyaml", Version.locked("5.3"), "uv.lock", direct=True, line=10),
+            Package("urllib3", Version.locked("1.26.4"), "uv.lock", direct=False, line=20),
+        ],
+    )
+    audit = AuditProject(
+        [FakeSource(vulns=[*VULNS, vuln("GHSA-aaaa-bbbb-cccc", "urllib3", AffectedRange("1.0"))])],
+        kev=FakeKev(frozenset()),
+        epss=epss,
+        clock=lambda: NOW,
+    )
+    return audit.run("demo", [lock])
+
+
+def test_epss_in_markdown_and_json() -> None:
+    rep = _epss_report()
+    en = MarkdownEnglishReportWriter().render(rep)
+    assert "| EPSS |" in en and "0.062 (p94)" in en and "0.000 (p5)" in en
+    assert "no score" in en  # CVE-2020-14343 was checked, no score published
+    assert "| no CVE |" in en  # GHSA-only finding: EPSS scores CVEs only
+    assert "EPSS: 0.062, percentile 94 (CVE-2020-1747, model date 2026-11-25)" in en
+    pt = MarkdownPortugueseReportWriter().render(rep)
+    assert "| EPSS |" in pt and "0.062 (p94)" in pt and "sem nota" in pt
+    data = json.loads(JsonReportWriter().render(rep))
+    by_id = {f["id"]: f for f in data["findings"]}
+    assert by_id["CVE-2020-1747"]["epss"] == {
+        "cve": "CVE-2020-1747",
+        "score": 0.0624,
+        "percentile": 0.94326,
+        "date": "2026-11-25",
+    }
+    assert by_id["CVE-2020-14343"]["epss"] is None and by_id["CVE-2020-14343"]["epss_checked"]
+
+
+def test_epss_wording_never_claims_safety() -> None:
+    rep = _epss_report()
+    for md in (
+        MarkdownEnglishReportWriter().render(rep),
+        MarkdownPortugueseReportWriter().render(rep),
+    ):
+        lines = [line.lower() for line in md.splitlines() if "epss" in line.lower()]
+        assert lines
+        for line in lines:
+            for claim in ("safe", "seguro", "unlikely", "improvável", "no risk", "sem risco"):
+                assert claim not in line
+            if "not exploited" in line:
+                assert "not evidence" in line or "not proof" in line
+            if "não é explorada" in line:
+                assert "não é evidência" in line or "não prova" in line

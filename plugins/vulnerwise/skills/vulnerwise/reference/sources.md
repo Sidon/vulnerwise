@@ -6,6 +6,7 @@
 |---|---|---|---|
 | OSV.dev | Primary source. Aggregates the PyPA Advisory Database (PYSEC) and GitHub Security Advisories (GHSA). Batch query (`/v1/querybatch`) and details by ID (`/v1/vulns/{id}`). | yes | https://api.osv.dev/v1 |
 | CISA KEV | Known active exploitation, per CVE. | yes | https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json |
+| FIRST EPSS | Predicted probability of exploitation in the next 30 days, per CVE, with the model date. Queried for every relevant finding with a CVE. Used for ordering only. | no | https://api.first.org/data/v1/epss |
 | NVD | CVSS score when OSV has no computable score (for example, only CVSS 4.0). Queried only for pinned-version findings without a score. | no | https://services.nvd.nist.gov/rest/json/cves/2.0 |
 | pip-audit | Complement, only when it is on the PATH and only for pinned versions. | no | local executable |
 | Code usage | Import scan with `ast`. | no | local |
@@ -16,6 +17,10 @@ A required source that fails makes the report degraded and rules out the conclus
 Records from different sources that share an ID (CVE, GHSA, PYSEC) are merged into one finding. The displayed ID follows the priority CVE > GHSA > PYSEC; the others become aliases. Affected ranges are combined (a conservative stance) and every CVSS score is kept.
 
 CVSS 3.0/3.1 is computed from the vector published by OSV, following the FIRST specification. CVSS 4.0 only has a score when NVD publishes one.
+
+## EPSS
+
+Several CVEs go in one request: the `cve` parameter accepts up to 2000 characters, so the CLI sends at most 100 CVEs per request. The public limit is 1000 requests per minute, with no key. A CVE without a score is omitted by the API and shown as "no score". `--no-epss` turns the lookup off.
 
 ## NVD and the rate limit
 
@@ -31,6 +36,7 @@ Directory: `VULNERWISE_CACHE_DIR`, otherwise `$XDG_CACHE_HOME/vulnerwise`, other
 | Full OSV record | 7 days, invalidated when OSV reports a new `modified` date |
 | KEV catalog | 24 h |
 | NVD CVSS | 24 h |
+| EPSS score per CVE | 24 h (FIRST publishes new scores daily) |
 
 Policy for each lookup:
 

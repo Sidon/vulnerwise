@@ -26,6 +26,7 @@ from vulnerwise.ports.manifest_reader import ManifestResult
 from vulnerwise.ports.vulnerability_source import (
     CodeAnalyzer,
     ExploitCatalog,
+    ExploitPrediction,
     Query,
     SeverityProvider,
     UsageScanner,
@@ -45,6 +46,7 @@ class AuditProject:
         sources: Sequence[VulnerabilitySource],
         *,
         kev: ExploitCatalog | None = None,
+        epss: ExploitPrediction | None = None,
         severity: SeverityProvider | None = None,
         usage: UsageScanner | None = None,
         code: CodeAnalyzer | None = None,
@@ -52,6 +54,7 @@ class AuditProject:
     ) -> None:
         self._sources = sources
         self._kev = kev
+        self._epss = epss
         self._severity = severity
         self._usage = usage
         self._code = code
@@ -71,6 +74,7 @@ class AuditProject:
         findings = self._evaluate(packages, vulns)
         findings = self._enrich_severity(findings, statuses)
         findings = self._enrich_kev(findings, statuses)
+        findings = self._enrich_epss(findings, statuses)
         findings = self._enrich_usage(findings, statuses)
 
         main, unresolved, not_affected = self._split(findings)
@@ -178,6 +182,30 @@ class AuditProject:
             )
             for f in findings
         ]
+
+    def _enrich_epss(self, findings: list[Finding], statuses: list[SourceStatus]) -> list[Finding]:
+        """Attach the highest EPSS among each finding's CVEs. The risk level is unchanged."""
+        if self._epss is None:
+            return findings
+        cves = {
+            c
+            for f in findings
+            if f.status is not Status.NOT_AFFECTED
+            for c in f.vulnerability.cve_ids
+        }
+        if not cves:
+            return findings
+        status, scores, checked = self._epss.predict(cves)
+        statuses.append(status)
+        out: list[Finding] = []
+        for f in findings:
+            ids = f.vulnerability.cve_ids
+            found = [scores[c] for c in ids if c in scores]
+            if found or (ids and all(c in checked for c in ids)):
+                best = max(found, key=lambda e: (e.percentile, e.score)) if found else None
+                f = replace(f, epss=best, epss_checked=True)
+            out.append(f)
+        return out
 
     def _enrich_usage(self, findings: list[Finding], statuses: list[SourceStatus]) -> list[Finding]:
         if self._usage is None:

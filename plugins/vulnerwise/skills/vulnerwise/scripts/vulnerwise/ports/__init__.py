@@ -5,6 +5,7 @@ from vulnerwise.ports.report_writer import ReportWriter
 from vulnerwise.ports.vulnerability_source import (
     CodeAnalyzer,
     ExploitCatalog,
+    ExploitPrediction,
     Query,
     SeverityProvider,
     SourceResult,
@@ -15,6 +16,7 @@ from vulnerwise.ports.vulnerability_source import (
 __all__ = [
     "CodeAnalyzer",
     "ExploitCatalog",
+    "ExploitPrediction",
     "ManifestKind",
     "ManifestReader",
     "ManifestResult",

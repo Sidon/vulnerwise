@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from vulnerwise.domain.report import SourceState, SourceStatus
-from vulnerwise.domain.vulnerability import CvssScore, Vulnerability
+from vulnerwise.domain.vulnerability import CvssScore, EpssScore, Vulnerability
 from vulnerwise.ports.vulnerability_source import Query, SourceResult
 
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
@@ -62,3 +62,22 @@ class FakeUsage:
     def scan(self, package_names: Collection[str]) -> tuple[SourceStatus, dict[str, list[str]]]:
         status = SourceStatus(self.name, SourceState.OK, required=False)
         return status, {n: self.evidence.get(n, []) for n in package_names}
+
+
+@dataclass
+class FakeEpss:
+    """Scores by CVE; `checked` defaults to every CVE asked (no score = none published)."""
+
+    table: dict[str, EpssScore] = field(default_factory=dict)
+    state: SourceState = SourceState.OK
+    name: str = "FakeEPSS"
+    asked: list[set[str]] = field(default_factory=list)
+
+    def predict(
+        self, cve_ids: Collection[str]
+    ) -> tuple[SourceStatus, dict[str, EpssScore], frozenset[str]]:
+        self.asked.append(set(cve_ids))
+        status = SourceStatus(self.name, self.state, required=False)
+        if self.state is SourceState.UNAVAILABLE:
+            return status, {}, frozenset()
+        return status, {c: self.table[c] for c in cve_ids if c in self.table}, frozenset(cve_ids)

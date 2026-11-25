@@ -56,6 +56,17 @@ def _finding(f: Finding) -> dict[str, Any]:
             "cvss": _cvss(risk.cvss) if risk.cvss else None,
         },
         "kev": f.kev.name.lower(),
+        "epss": (
+            {
+                "cve": f.epss.cve,
+                "score": f.epss.score,
+                "percentile": f.epss.percentile,
+                "date": f.epss.date,
+            }
+            if f.epss
+            else None
+        ),
+        "epss_checked": f.epss_checked,
         "usage": f.usage.name.lower(),
         "usage_evidence": list(f.usage_evidence),
         "references": list(v.references),
