@@ -131,6 +131,8 @@ Responses are cached (OSV queries 6 h, OSV records 7 days, KEV, EPSS and NVD 24 
 
 `--offline` uses the cache only. Run the same audit once with network access to prepare it; with no cache, an offline run is degraded and exits with code 3.
 
+EPSS scores are by [FIRST](https://www.first.org/epss/).
+
 NVD allows 5 requests per 30 s without a key, so the CLI looks up at most 10 CVEs per run. Set `NVD_API_KEY` ([request one](https://nvd.nist.gov/developers/request-an-api-key)) to raise that to 100.
 
 ## Limitations
@@ -154,8 +156,12 @@ uv run mypy                                          # strict
 claude plugin validate .
 ```
 
-Only `plugins/vulnerwise/` is installed; tests, examples and tooling stay outside it. [CLAUDE.md](CLAUDE.md) has the layout and behaviour rules, and [docs/PLAN.md](docs/PLAN.md) the current plan.
+Only `plugins/vulnerwise/` is installed; tests, examples and tooling stay outside it. The recorded source responses used by the tests are third-party data; their origin and licences are listed in [tests/fixtures/README.md](tests/fixtures/README.md). [CLAUDE.md](CLAUDE.md) has the layout and behaviour rules, and [docs/PLAN.md](docs/PLAN.md) the current plan.
+
+## Security
+
+To report a vulnerability in vulnerwise itself, see [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The recorded test data keeps its own licences; see [tests/fixtures/README.md](tests/fixtures/README.md).

@@ -136,7 +136,7 @@ Each stage is small, reviewed and committed on its own.
 | 2 ✅ | English by default: SKILL.md (the agent replies in the user's language), reference/, CLI help, warnings; report `--lang en\|pt-BR` | No Portuguese in default output; pt-BR report still covered by tests (commits `f13a6b3`..`58ed7a4`) |
 | 3 ✅ | README.md in English, README.pt-BR.md | Install, usage, exit codes and limitations documented in both languages |
 | 4 ✅ | EPSS enrichment ([FIRST API](https://api.first.org/epss/), free, no key) | EPSS score and percentile per CVE, with date; cached; offline-safe; recorded-response tests |
-| 5 | Repository hygiene: GitHub Actions CI (ruff, mypy, pytest), SECURITY.md, CHANGELOG, attribution for recorded OSV/GHSA test data | CI green on a push; licenses of test data verified |
+| 5 ✅ | Repository hygiene: GitHub Actions CI (ruff, mypy, pytest), SECURITY.md, CHANGELOG, attribution for recorded OSV/GHSA test data | CI green on a push; licenses of test data verified |
 | 6 | First public release | Repository published, v0.1.0 tagged, install from GitHub verified |
 
 ### v0.2: more ecosystems

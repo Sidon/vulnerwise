@@ -133,6 +133,8 @@ As respostas ficam em cache (consultas ao OSV por 6 h, registros do OSV por 7 di
 
 `--offline` usa só o cache. Para prepará-lo, rode a mesma auditoria uma vez com rede; sem cache, a execução offline sai degradada e com código 3.
 
+As notas EPSS são da [FIRST](https://www.first.org/epss/).
+
 Sem chave, o NVD aceita 5 requisições a cada 30 s, então a CLI consulta no máximo 10 CVEs por execução. Defina `NVD_API_KEY` ([peça uma](https://nvd.nist.gov/developers/request-an-api-key)) para subir esse limite para 100.
 
 ## Limitações
@@ -155,8 +157,12 @@ uv run mypy                                          # strict
 claude plugin validate .
 ```
 
-Só `plugins/vulnerwise/` é instalado; testes, exemplos e ferramentas ficam fora dele. O [CLAUDE.md](CLAUDE.md) traz as regras de estrutura e comportamento, e o [docs/PLAN.md](docs/PLAN.md) o plano atual.
+Só `plugins/vulnerwise/` é instalado; testes, exemplos e ferramentas ficam fora dele. As respostas reais gravadas para os testes são dados de terceiros; a origem e as licenças estão em [tests/fixtures/README.md](tests/fixtures/README.md) (em inglês). O [CLAUDE.md](CLAUDE.md) traz as regras de estrutura e comportamento, e o [docs/PLAN.md](docs/PLAN.md) o plano atual.
+
+## Segurança
+
+Para relatar uma vulnerabilidade no próprio vulnerwise, veja o [SECURITY.md](SECURITY.md) (em inglês). As mudanças estão no [CHANGELOG.md](CHANGELOG.md).
 
 ## Licença
 
-[MIT](LICENSE)
+[MIT](LICENSE). Os dados de teste gravados mantêm as próprias licenças; veja [tests/fixtures/README.md](tests/fixtures/README.md).

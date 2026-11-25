@@ -21,10 +21,11 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Execution plan | Commit `db47b6d` |
 | Stage 3 (README) | Done; see stage 3 below for the commits |
 | Stage 4 (EPSS) | Done; see stage 4 below |
+| Stage 5 (hygiene) | Done locally; CI runs on the next push |
 | Tests | 192 pass |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Making it public is stage 6 |
 
-Next: stage 5 (repository hygiene).
+Next: push stage 5 and confirm CI is green, then stage 6 (public release).
 
 ## v0.1: Python, publish-ready
 
@@ -84,7 +85,14 @@ Tests: recorded-response parsing, batching, cache hit, offline with stale cache,
 
 Done when: the items listed in PROPOSAL.md stage 4 are covered by tests and the example project shows EPSS values.
 
-### Stage 5: repository hygiene
+### Stage 5: repository hygiene ✅
+
+Done. The workflow pins `actions/checkout` v7.0.1 and `astral-sh/setup-uv` v10.4.0 by commit SHA, uses read-only permissions, and also checks that the plugin manifests are valid JSON (`claude plugin validate` needs the Claude CLI, so it stays a local step). Every step except the Python 3.11/3.13 matrix was run locally (venv is 3.14). Licences checked on 2026-11-25:
+
+- GHSA and PyPA Advisory Database: CC BY 4.0. CISA KEV: CC0 1.0 (not "public domain" as first assumed).
+- FIRST EPSS: no data licence; the FIRST Services Terms of Use grant a limited licence for preventative cybersecurity uses, and the EPSS FAQ asks for attribution. The fixture is kept and attributed; if that is judged insufficient, replace it with synthetic values that keep the real structure.
+- NVD: the terms page renders with JavaScript and could not be read automatically. The usual NVD notice is recorded; confirm it in a browser before the release.
+
 
 - `.github/workflows/ci.yml`: `uv` setup, Python 3.11 and 3.13, ruff, ruff format check, mypy, pytest. No network in tests, so no secrets needed.
 - `SECURITY.md`: how to report a vulnerability in vulnerwise itself.
@@ -98,7 +106,8 @@ Done when: CI is green on the first push (this happens in stage 6, so for now: t
 
 Only after explicit approval, since it is outward-facing:
 
-1. Create the GitHub repository and push `main`.
+1. ~~Create the GitHub repository and push `main`~~ (done 2026-11-25, private). Make it public and enable private vulnerability reporting, which SECURITY.md relies on.
+   Confirm the NVD terms of use in a browser.
 2. Confirm CI is green.
 3. Tag `v0.1.0`, create the release with the CHANGELOG entry.
 4. In a clean config, install from GitHub (not from the local path) and run an audit on `examples/vulnerable-project`.
