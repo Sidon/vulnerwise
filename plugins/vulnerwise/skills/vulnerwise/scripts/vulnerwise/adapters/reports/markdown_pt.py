@@ -1,4 +1,4 @@
-"""Relatório Markdown em português."""
+"""Portuguese (pt-BR) Markdown report."""
 
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ class MarkdownPortugueseReportWriter:
         out += self._limitations(report)
         return "\n".join(out).rstrip() + "\n"
 
-    # -- seções ------------------------------------------------------------------
+    # -- sections ----------------------------------------------------------------
 
     def _summary(self, report: AuditReport) -> list[str]:
         pk = report.packages

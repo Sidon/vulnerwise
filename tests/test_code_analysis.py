@@ -22,7 +22,7 @@ from vulnerwise.ports import ManifestKind, ManifestResult
 BANDIT_JSON = Path(__file__).parent / "fixtures" / "sources" / "bandit.json"
 
 
-# --- nomes importáveis --------------------------------------------------------
+# --- importable names ---------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -60,7 +60,7 @@ def test_venv_metadata_overrides_heuristics(tmp_path: Path) -> None:
     assert candidate_modules("Foo-Bar", names) == {"fb"}
 
 
-# --- varredura de imports -----------------------------------------------------
+# --- import scanning ---------------------------------------------------------
 
 
 @pytest.fixture
@@ -82,7 +82,7 @@ def test_import_scanner(project: Path) -> None:
     assert ev["pyyaml"] == ["app.py:1", "pkg/views.py:1"]
     assert ev["pillow"] == ["app.py:2"]
     assert ev["jinja2"] == ["app.py:4"]
-    assert ev["django"] == []  # import dentro de .venv é ignorado
+    assert ev["django"] == []  # an import inside .venv is ignored
     assert ev["requests"] == []
     assert status.state is SourceState.OK
     assert "1 not analyzed" in status.detail
@@ -131,7 +131,7 @@ def test_bandit_analyzer_states(tmp_path: Path) -> None:
     assert status.state is SourceState.UNAVAILABLE and "falhou" in status.detail
 
 
-# --- integração no relatório ----------------------------------------------------
+# --- report integration --------------------------------------------------------
 
 
 class StaticAnalyzer:
@@ -179,9 +179,9 @@ def test_report_shows_usage_and_code_issues(project: Path) -> None:
     assert "B602 subprocess_popen_with_shell_equals_true" in md
     assert "Mais 3 ocorrências de severidade baixa" in md
     assert "| Padrões inseguros no código | 7 (severidade: alta: 1, média: 3, baixa: 3) |" in md
-    assert md.index("B602") < md.index("B301")  # alta antes de média
+    assert md.index("B602") < md.index("B301")  # high before medium
 
     data = json.loads(JsonReportWriter().render(report))
     assert len(data["code_issues"]) == 7
     assert data["findings"][0]["usage"] == "probable"
-    assert report.overall.name == "CRITICAL"  # Bandit não altera o risco das dependências
+    assert report.overall.name == "CRITICAL"  # Bandit does not change the dependency risk

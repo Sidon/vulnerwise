@@ -1,4 +1,4 @@
-"""pip-audit (PyPA), usado apenas quando já está instalado. Fonte complementar."""
+"""pip-audit (PyPA), used only when already installed. Optional source."""
 
 from __future__ import annotations
 
@@ -42,8 +42,8 @@ def parse_pip_audit(payload: dict[str, Any], retrieved_at: datetime) -> list[Vul
         name, version = canonicalize_name(dep.get("name", "")), str(dep.get("version", ""))
         for v in dep.get("vulns", []):
             fix = _min_fix_above(version, v.get("fix_versions", []))
-            # pip-audit afirma que `version` é afetada e informa as versões corrigidas;
-            # o intervalo [version, fix) é a leitura mínima dessa afirmação.
+            # pip-audit states that `version` is affected and gives the fixed versions;
+            # the range [version, fix) is the narrowest reading of that statement.
             ranges = (AffectedRange(introduced=version, fixed=fix),) if fix else ()
             out.append(
                 Vulnerability(
@@ -124,7 +124,7 @@ class PipAuditSource:
                 )
             except (OSError, subprocess.TimeoutExpired) as exc:
                 return None, str(exc)
-        # Código de saída 1 também significa "vulnerabilidades encontradas": vale o JSON.
+        # Exit code 1 also means "vulnerabilities found": the JSON is still valid.
         try:
             return json.loads(proc.stdout), ""
         except json.JSONDecodeError:
@@ -133,8 +133,8 @@ class PipAuditSource:
 
 
 def _unique_name_batches(queries: Sequence[Query]) -> list[list[Query]]:
-    """pip-audit recusa o mesmo pacote duas vezes num arquivo (ex.: jinja2 2.10 na raiz e
-    3.0.1 num subprojeto): cada lote leva no máximo uma versão de cada nome."""
+    """pip-audit rejects the same package twice in one file (e.g. jinja2 2.10 at the root and
+    3.0.1 in a subproject): each batch carries at most one version per name."""
     batches: list[list[Query]] = []
     names: list[set[str]] = []
     for q in queries:

@@ -24,7 +24,7 @@ def vuln(id: str, pkg: str, *ranges: AffectedRange, **kw: Any) -> Vulnerability:
 
 VULNS = [
     vuln("CVE-2020-1747", "pyyaml", AffectedRange("5.1b7", "5.3.1"), cvss=(V98,),
-         aliases=frozenset({"GHSA-6757-jp84-gxfx"}), summary="Execução de código | yaml"),
+         aliases=frozenset({"GHSA-6757-jp84-gxfx"}), summary="Code execution | yaml"),
     vuln("CVE-2020-14343", "pyyaml", AffectedRange(None, "5.4"), cvss=(V98, V53)),
     vuln("CVE-2099-1", "urllib3", AffectedRange("1.0"), cvss=(V53,)),
     vuln("CVE-2021-1", "django", AffectedRange(None, "3.2.20"), cvss=(V98,)),
@@ -44,7 +44,7 @@ def report(kev: FakeKev | None = None, state: SourceState = SourceState.OK) -> A
         "svc/requirements.txt",
         ManifestKind.DECLARED,
         [Package("django", Version.from_spec(">=3.0"), "svc/requirements.txt", line=1)],
-        warnings=["svc/requirements.txt:3: requisito inválido ignorado"],
+        warnings=["svc/requirements.txt:3: invalid requirement ignored"],
     )
     audit = AuditProject(
         [FakeSource(vulns=VULNS, state=state)],
@@ -85,11 +85,11 @@ def test_markdown_sections_and_order() -> None:
     assert "**Sim**: 1 na CISA KEV" in md
     # KEV primeiro, depois CVSS
     assert md.index("CVE-2020-14343") < md.index("CVE-2020-1747") < md.index("CVE-2099-1")
-    assert "Execução de código \\| yaml" in md  # pipe escapado
+    assert "Code execution \\| yaml" in md  # pipe escapado
     assert "sem correção publicada" in md
     assert "**uv** (detectado no projeto)" in md
     assert "Ausência de resultado não prova ausência" in md
-    assert "requisito inválido ignorado" in md
+    assert "invalid requirement ignored" in md
     assert "† As fontes divergem" in md
     assert "2026-11-24 12:00 UTC" in md
     assert "Modo degradado" not in md

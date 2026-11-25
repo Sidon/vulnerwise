@@ -1,7 +1,7 @@
-"""Lock files: poetry.lock, uv.lock e Pipfile.lock. Incluem dependências transitivas.
+"""Lock files: poetry.lock, uv.lock and Pipfile.lock. They include transitive dependencies.
 
-Pacotes vindos de git, caminho local ou URL ficam com versão desconhecida: o número
-declarado não garante correspondência com o release publicado no PyPI.
+Packages from git, a local path or a URL get an unknown version: the declared number
+does not guarantee a match with the release published on PyPI.
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ class UvLockReader:
         direct: set[str] = set()
         for entry in packages:
             src = entry.get("source", {})
-            if "editable" in src or "virtual" in src:  # o próprio projeto / workspace
+            if "editable" in src or "virtual" in src:  # the project itself / workspace
                 direct |= {canonicalize_name(d["name"]) for d in entry.get("dependencies", [])}
                 for deps in entry.get("optional-dependencies", {}).values():
                     direct |= {canonicalize_name(d["name"]) for d in deps}

@@ -1,6 +1,6 @@
-"""Padrão inseguro encontrado no código do projeto (análise estática, ex.: Bandit).
+"""Unsafe pattern found in the project's code (static analysis, e.g. Bandit).
 
-Independente das vulnerabilidades de dependências: não altera o risco delas.
+Independent of dependency vulnerabilities: it does not change their risk.
 """
 
 from __future__ import annotations

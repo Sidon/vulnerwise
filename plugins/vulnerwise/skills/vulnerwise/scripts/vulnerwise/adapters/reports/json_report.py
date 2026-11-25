@@ -1,4 +1,4 @@
-"""Relatório JSON completo (inclui os achados agrupados e os não resumidos no Markdown)."""
+"""Full JSON report (includes grouped findings and those the Markdown does not detail)."""
 
 from __future__ import annotations
 

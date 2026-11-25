@@ -1,4 +1,4 @@
-"""Enumerações de estado de um achado."""
+"""State enumerations of a finding."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ class Status(enum.Enum):
 
 class KevStatus(enum.Enum):
     LISTED = "in KEV"
-    # Fora da KEV não significa "não explorada": apenas não consta no catálogo.
+    # Not in KEV does not mean "not exploited": only absent from the catalog.
     NOT_LISTED = "not in the KEV catalog"
     UNKNOWN = "KEV not queried"
 

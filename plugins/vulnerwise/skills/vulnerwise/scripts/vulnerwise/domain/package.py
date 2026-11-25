@@ -1,4 +1,4 @@
-"""Dependência declarada e classificação da sua versão."""
+"""Declared dependency and the classification of its version."""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ class PinKind(enum.Enum):
 
 @dataclass(frozen=True)
 class Version:
-    """Versão declarada: o especificador original e sua classificação.
+    """Declared version: the original specifier and its classification.
 
-    Só é PINNED quando há igualdade exata (`==1.2.3`, `===1.2.3`) ou vem de lock file.
-    `==1.*`, `>=`, `~=`, `<` etc. são FLOATING. Vazio, URL ou inválido é UNKNOWN.
+    PINNED only for exact equality (`==1.2.3`, `===1.2.3`) or a lock file version.
+    `==1.*`, `>=`, `~=`, `<` etc. are FLOATING. Empty, URL or invalid is UNKNOWN.
     """
 
     spec: str
@@ -64,7 +64,7 @@ class Version:
 
 @dataclass(frozen=True)
 class Package:
-    """Dependência encontrada, com a evidência de onde foi lida."""
+    """Dependency found, with evidence of where it was read."""
 
     name: str
     version: Version
@@ -72,7 +72,7 @@ class Package:
     direct: bool = True
     line: int | None = None
     extras: frozenset[str] = field(default_factory=frozenset)
-    group: str | None = None  # ex.: "dev", "optional:docs"; None = principal
+    group: str | None = None  # e.g. "dev", "optional:docs"; None = main
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", canonicalize_name(self.name))

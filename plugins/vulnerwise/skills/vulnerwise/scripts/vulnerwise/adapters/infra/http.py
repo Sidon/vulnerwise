@@ -1,4 +1,4 @@
-"""Transporte HTTP com urllib (biblioteca padrão) e variante offline."""
+"""HTTP transport using urllib (standard library) and an offline variant."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ USER_AGENT = f"vulnerwise/{__version__}"
 
 
 class NetworkError(Exception):
-    """Falha de rede, HTTP ou resposta inválida."""
+    """Network failure, HTTP error or invalid response."""
 
 
 class Transport(Protocol):
@@ -71,7 +71,7 @@ class UrllibTransport:
 
 
 class OfflineTransport:
-    """Usado com --offline: qualquer acesso à rede falha imediatamente."""
+    """Used with --offline: any network access fails immediately."""
 
     def get_json(self, url: str, headers: Mapping[str, str] | None = None) -> Any:
         raise NetworkError("offline mode")

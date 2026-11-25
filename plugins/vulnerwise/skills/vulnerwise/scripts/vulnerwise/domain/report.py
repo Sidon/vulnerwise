@@ -1,4 +1,4 @@
-"""Agregado do resultado de uma auditoria e estado de cada fonte consultada."""
+"""Aggregate of an audit result and the state of each source consulted."""
 
 from __future__ import annotations
 
@@ -51,9 +51,9 @@ class ManifestInfo:
 
 @dataclass(frozen=True)
 class UnresolvedPackage:
-    """Dependência sem versão determinada que tem advisories publicados.
+    """Dependency with no determined version that has published advisories.
 
-    Os achados são todos indeterminados; ficam agrupados para não inundar o relatório.
+    Its findings are all indeterminate; they are grouped to keep the report readable.
     """
 
     package: Package
@@ -80,7 +80,7 @@ class UnresolvedPackage:
 
     @property
     def suggested_floor(self) -> str | None:
-        """Maior versão corrigida entre os achados; None se algum não tiver correção."""
+        """Highest fixed version among the findings; None if any has no fix."""
         fixes: list[PkgVersion] = []
         for f in self.findings:
             if f.fixed_version is None:

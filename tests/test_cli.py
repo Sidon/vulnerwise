@@ -80,7 +80,7 @@ def test_freeze_from_stdin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["audit", str(tmp_path / "nao-existe")]) == EXIT_ERROR
+    assert main(["audit", str(tmp_path / "does-not-exist")]) == EXIT_ERROR
     assert main(["audit", str(tmp_path)]) == EXIT_ERROR
     assert "no manifest found" in capsys.readouterr().err
 

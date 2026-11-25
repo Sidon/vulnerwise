@@ -40,7 +40,7 @@ class Clock:
 
 @dataclass
 class FakeTransport:
-    """Responde por URL; um valor Exception é lançado. POST de querybatch usa `batch`."""
+    """Answers by URL; an Exception value is raised. The querybatch POST uses `batch`."""
 
     gets: dict[str, Any] = field(default_factory=dict)
     batch: Callable[[dict[str, Any]], Any] | None = None
@@ -56,7 +56,7 @@ class FakeTransport:
     def post_json(self, url: str, body: Any) -> Any:
         self.calls.append(("POST", url, body))
         if self.batch is None:
-            raise NetworkError("sem rede")
+            raise NetworkError("network down")
         return self.batch(body)
 
 
@@ -120,7 +120,7 @@ def test_parse_osv_real_record() -> None:
     scores = {c.version: c.score for c in v.cvss}
     assert scores == {"3.1": 9.8, "4.0": None}
     assert v.sources[0].url == f"https://osv.dev/vulnerability/{GHSA}"
-    # outro pacote no mesmo registro não é misturado
+    # another package in the same record is not mixed in
     assert parse_osv(load(f"osv_vuln_{GHSA}.json"), "django", T0).ranges == ()
 
 
@@ -169,7 +169,7 @@ def test_osv_query_then_cache(tmp_path: Path) -> None:
     clock.now = T0 + timedelta(hours=1)
     res2 = src.query([Query("pyyaml", "5.3")])
     assert res2.status.state is SourceState.CACHED
-    assert len(transport.calls) == calls  # nada foi à rede
+    assert len(transport.calls) == calls  # nothing went to the network
 
 
 def test_osv_request_body(tmp_path: Path) -> None:
@@ -213,7 +213,7 @@ def test_osv_network_failure_uses_expired_cache(tmp_path: Path) -> None:
     clock.now = T0 + timedelta(days=30)
     res = OsvSource(FakeTransport(), fetcher(tmp_path, clock)).query([Query("pyyaml", "5.3")])
     assert res.status.state is SourceState.STALE
-    assert res.status.retrieved_at == T0  # data real da consulta, não a de agora
+    assert res.status.retrieved_at == T0  # the real query date, not the current time
     assert res.vulnerabilities[0].sources[0].from_cache
 
 
@@ -230,7 +230,7 @@ def test_osv_offline_flag_never_touches_network(tmp_path: Path) -> None:
 
 
 def test_osv_detail_failure_is_partial_and_keeps_affected_version(tmp_path: Path) -> None:
-    transport = FakeTransport(batch=pyyaml_batch)  # GET do detalhe falha
+    transport = FakeTransport(batch=pyyaml_batch)  # the detail GET fails
     res = OsvSource(transport, fetcher(tmp_path, Clock())).query([Query("pyyaml", "5.3")])
     assert res.status.state is SourceState.PARTIAL
     [v] = res.vulnerabilities
@@ -277,7 +277,7 @@ def test_nvd_rate_limit_and_api_key(tmp_path: Path) -> None:
     assert sleeps == [6.5]
     assert status.state is SourceState.PARTIAL
     assert "NVD_API_KEY" in status.detail
-    assert not status.degraded  # NVD é complementar
+    assert not status.degraded  # NVD is optional
 
     keyed = NvdSeverity(
         transport, fetcher(tmp_path / "k", Clock()), api_key="segredo", sleep=sleeps.append
@@ -324,7 +324,7 @@ def test_pip_audit_states() -> None:
     assert floating.status.state is SourceState.SKIPPED
 
 
-# --- ponta a ponta sem rede ---------------------------------------------------
+# --- end to end, no network ---------------------------------------------------
 
 
 def test_end_to_end_with_recorded_responses(tmp_path: Path) -> None:
@@ -367,7 +367,7 @@ def test_pip_audit_partial_when_one_batch_fails() -> None:
     replies = iter([out, "lixo"])
 
     def run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(cmd, 1, next(replies), "falha no lote")
+        return subprocess.CompletedProcess(cmd, 1, next(replies), "batch failed")
 
     q = [Query("jinja2", "2.10"), Query("jinja2", "3.0.1")]
     res = PipAuditSource(which=lambda _: "/bin/pip-audit", runner=run).query(q)

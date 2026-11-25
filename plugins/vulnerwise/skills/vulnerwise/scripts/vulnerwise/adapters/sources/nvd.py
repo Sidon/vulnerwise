@@ -1,6 +1,6 @@
-"""NVD (CVE API 2.0): notas CVSS por CVE, usado quando o OSV não traz nota calculável.
+"""NVD (CVE API 2.0): CVSS scores per CVE, used when OSV has no computable score.
 
-Limite público: 5 requisições/30 s sem chave, 50/30 s com `NVD_API_KEY`.
+Public rate limit: 5 requests/30 s without a key, 50/30 s with `NVD_API_KEY`.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ _METRICS = ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30")
 
 
 def parse_nvd(payload: dict[str, Any]) -> list[list[Any]]:
-    """Extrai [versão, vetor, nota, origem] de cada versão CVSS (prefere a Primary)."""
+    """Extract [version, vector, score, source] for each CVSS version (Primary preferred)."""
     out: list[list[Any]] = []
     for item in payload.get("vulnerabilities", []):
         metrics = item.get("cve", {}).get("metrics", {})

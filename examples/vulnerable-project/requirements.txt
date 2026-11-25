@@ -1,5 +1,5 @@
-# Versões antigas, escolhidas por terem vulnerabilidades publicadas.
-# Projeto de teste manual do vulnerwise: NÃO instale estas dependências.
+# Old versions, chosen because they have published vulnerabilities.
+# Manual test project for vulnerwise: do NOT install these dependencies.
 PyYAML==5.3
 Jinja2==2.10
 requests==2.25.0

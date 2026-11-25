@@ -1,7 +1,7 @@
-"""Cálculo da nota base CVSS 3.x a partir do vetor (especificação FIRST CVSS v3.1).
+"""CVSS 3.x base score computed from the vector (FIRST CVSS v3.1 specification).
 
-CVSS 4.0 não é calculado aqui: a fórmula depende de tabelas extensas. Para 4.0 a nota
-só é usada quando uma fonte (ex.: NVD) a publica.
+CVSS 4.0 is not computed here: the formula depends on large tables. A 4.0 score is
+only used when a source (e.g. NVD) publishes it.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ class Severity(enum.Enum):
 
 
 def severity_from_score(score: float) -> Severity:
-    """Faixas qualitativas oficiais do CVSS v3/v4."""
+    """Official CVSS v3/v4 qualitative bands."""
     if score >= 9.0:
         return Severity.CRITICAL
     if score >= 7.0:
@@ -40,7 +40,7 @@ def severity_from_score(score: float) -> Severity:
 
 
 def vector_version(vector: str) -> str | None:
-    """Retorna '3.0', '3.1', '4.0' etc. a partir do prefixo 'CVSS:x.y/'."""
+    """Return '3.0', '3.1', '4.0' etc. from the 'CVSS:x.y/' prefix."""
     head = vector.split("/", 1)[0]
     if head.startswith("CVSS:"):
         return head[5:] or None
@@ -72,7 +72,7 @@ def _parse_metrics(vector: str) -> dict[str, str] | None:
 
 
 def base_score_v3(vector: str) -> float | None:
-    """Nota base de um vetor CVSS 3.0/3.1. Retorna None se o vetor for inválido."""
+    """Base score of a CVSS 3.0/3.1 vector. Return None if the vector is invalid."""
     version = vector_version(vector)
     if version not in ("3.0", "3.1"):
         return None

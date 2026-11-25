@@ -1,4 +1,4 @@
-"""Adaptadores falsos, sem rede, para testar a aplicação."""
+"""Fake adapters, with no network, for testing the application."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Achado: uma vulnerabilidade avaliada contra uma dependência do projeto."""
+"""Finding: a vulnerability evaluated against one project dependency."""
 
 from __future__ import annotations
 
@@ -26,9 +26,9 @@ class Finding:
         return assess(self.status, self.vulnerability.cvss, self.kev, self.usage)
 
     def sort_key(self) -> tuple[int, int, float, int, str, str]:
-        """Prioridade: nível de risco, KEV, nota CVSS, uso provável, nome, ID.
+        """Priority: risk level, KEV, CVSS score, probable usage, name, ID.
 
-        No mesmo nível, exploração ativa conhecida (KEV) vem antes de CVSS maior.
+        Within a level, known active exploitation (KEV) comes before a higher CVSS.
         """
         risk = self.risk
         score = risk.cvss.score if risk.cvss and risk.cvss.score is not None else -1.0

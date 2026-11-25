@@ -1,4 +1,4 @@
-# Subprojeto com lock: demonstra dependências transitivas e a precedência do lock.
+# Subproject with a lock: shows transitive dependencies and lock precedence.
 [project]
 name = "vulnerable-service"
 version = "0.1.0"

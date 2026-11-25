@@ -1,6 +1,6 @@
-"""Conversão de restrições de versão do Poetry para especificadores PEP 440.
+"""Conversion of Poetry version constraints into PEP 440 specifiers.
 
-Referência: https://python-poetry.org/docs/dependency-specification/
+Reference: https://python-poetry.org/docs/dependency-specification/
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ def _caret(text: str) -> str | None:
     if rel is None:
         return None
     padded = rel + [0] * (3 - len(rel)) if len(rel) < 3 else rel
-    # Incrementa o primeiro componente não nulo entre os especificados.
+    # Increment the first non-zero component among those given.
     idx = next((i for i, x in enumerate(rel) if x != 0), len(rel) - 1)
     upper = padded[: idx + 1]
     upper[idx] += 1
@@ -51,12 +51,12 @@ def _one(clause: str) -> str | None:
     if clause.endswith(".*"):
         return f"=={clause}"
     if _VERSION.match(clause):
-        return f"=={clause}"  # versão nua no Poetry é igualdade exata
+        return f"=={clause}"  # a bare Poetry version means exact equality
     return None
 
 
 def poetry_to_pep440(constraint: str) -> str | None:
-    """Retorna o especificador PEP 440 ou None se não for representável (ex.: '||')."""
+    """Return the PEP 440 specifier, or None if it cannot be expressed (e.g. '||')."""
     if "||" in constraint or "|" in constraint:
         return None
     clauses = [c for c in re.split(r"\s*,\s*|\s+(?=[<>=!~^])", constraint.strip()) if c]

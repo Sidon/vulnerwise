@@ -60,7 +60,7 @@ class PyprojectReader:
             return
         for req in reqs:
             if not isinstance(req, str):
-                continue  # ex.: {include-group = "..."} em PEP 735
+                continue  # e.g. {include-group = "..."} in PEP 735
             name = req.split(";")[0].split("[")[0]
             for sep in "<>=!~@ ":
                 name = name.split(sep)[0]

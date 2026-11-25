@@ -1,4 +1,4 @@
-"""requirements*.txt e saída de `pip freeze` (mesmo formato)."""
+"""requirements*.txt and `pip freeze` output (same format)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ _EGG = re.compile(r"#egg=([A-Za-z0-9][A-Za-z0-9._-]*)")
 
 
 def _logical_lines(text: str) -> Iterator[tuple[int, str]]:
-    """Junta continuações com '\\' e remove comentários; devolve (linha inicial, texto)."""
+    """Join '\\' continuations and strip comments; return (first line, text)."""
     buffer: list[str] = []
     start = 0
     for n, raw in enumerate(text.splitlines(), start=1):
@@ -35,7 +35,7 @@ def _logical_lines(text: str) -> Iterator[tuple[int, str]]:
 
 
 def _option(line: str, short: str, long: str) -> str | None:
-    """Valor de `-r arq`, `-rarq`, `--requirement arq` ou `--requirement=arq`."""
+    """Value of `-r file`, `-rfile`, `--requirement file` or `--requirement=file`."""
     for flag in (long, short):
         if line == flag:
             return ""
@@ -79,7 +79,7 @@ def parse_requirements(
                 result.warnings.append(f"{where}: editable install without a name ignored")
             continue
         if line.startswith("-"):
-            continue  # opções globais: --index-url, --find-links, --pre...
+            continue  # global options: --index-url, --find-links, --pre...
 
         line = _HASH.sub("", line).strip()
         if line.startswith((".", "/")) or ("://" in line and "@" not in line):
@@ -144,7 +144,7 @@ class RequirementsReader:
 
 
 def read_pip_freeze(text: str, source: str = "pip freeze") -> ManifestResult:
-    """Saída de `pip freeze`: versões instaladas, inclui transitivas."""
+    """`pip freeze` output: installed versions, transitive ones included."""
     result = parse_requirements(text, source, kind=ManifestKind.ENVIRONMENT)
     for i, pkg in enumerate(result.packages):
         result.packages[i] = Package(

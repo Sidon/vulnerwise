@@ -1,11 +1,11 @@
-"""Varredura estática de imports (ast) para indicar "uso provável" de um pacote.
+"""Static import scan (ast) to flag "probable usage" of a package.
 
-O nome importável de uma distribuição vem, em ordem:
-1. `top_level.txt`/`RECORD` do ambiente virtual do projeto (.venv, venv, env), se existir;
-2. uma tabela de casos conhecidos em que o nome difere (PyYAML -> yaml);
-3. o nome normalizado (`python-dateutil` -> `python_dateutil`, `dateutil`).
+The importable name of a distribution comes from, in order:
+1. `top_level.txt`/`RECORD` in the project virtualenv (.venv, venv, env), if any;
+2. a table of known cases where the name differs (PyYAML -> yaml);
+3. the normalized name (`python-dateutil` -> `python_dateutil`, `dateutil`).
 
-Indica apenas que o módulo é importado; não demonstra chamada da função vulnerável.
+It only shows that the module is imported, not that the vulnerable function is called.
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ def _venv_site_packages(root: Path) -> list[Path]:
 
 
 def venv_import_names(root: Path) -> dict[str, set[str]]:
-    """Mapa distribuição -> módulos de topo, lido dos metadados instalados no projeto."""
+    """Map of distribution -> top-level modules, read from the project's installed metadata."""
     out: dict[str, set[str]] = {}
     for site in _venv_site_packages(root):
         for info in site.glob("*.dist-info"):

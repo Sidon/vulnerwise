@@ -1,8 +1,8 @@
-"""OSV.dev: fonte principal. Agrega PyPA Advisory Database (PYSEC) e GitHub (GHSA).
+"""OSV.dev: primary source. Aggregates the PyPA Advisory Database (PYSEC) and GitHub (GHSA).
 
 API: https://google.github.io/osv.dev/api/
-- POST /v1/querybatch devolve apenas IDs (e `modified`) por consulta;
-- GET /v1/vulns/{id} devolve o registro completo.
+- POST /v1/querybatch returns only IDs (and `modified`) per query;
+- GET /v1/vulns/{id} returns the full record.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def _cvss(entries: Sequence[dict[str, Any]], label: str) -> list[CvssScore]:
 def parse_osv(
     record: dict[str, Any], package: str, retrieved_at: datetime, from_cache: bool = False
 ) -> Vulnerability:
-    """Converte um registro OSV no domínio, considerando só o pacote PyPI indicado."""
+    """Convert an OSV record to the domain, considering only the given PyPI package."""
     vid = str(record["id"])
     label = f"{NAME} ({vid.split('-')[0]})"
     ranges: list[AffectedRange] = []
@@ -115,7 +115,7 @@ class OsvSource:
         self._transport = transport
         self._fetcher = fetcher
         self._query_ttl = query_ttl
-        self._vuln_ttl = vuln_ttl  # o ID inclui `modified`: qualquer alteração invalida
+        self._vuln_ttl = vuln_ttl  # the key includes `modified`: any change invalidates it
         self._workers = workers
 
     # -- etapa 1: IDs por consulta -----------------------------------------------
@@ -222,7 +222,7 @@ class OsvSource:
             return parse_osv(
                 fetched.value, q.name, fetched.stored_at, fetched.state is not SourceState.OK
             )
-        # Sem detalhes: a consulta por versão já indica que aquela versão é afetada.
+        # No details: the per-version query already says that this version is affected.
         return Vulnerability(
             id=vid,
             package=q.name,

@@ -1,8 +1,8 @@
-"""Plano de correção: versão alvo por pacote e comandos para pip, poetry e uv.
+"""Remediation plan: target version per package and commands for pip, poetry and uv.
 
-A versão alvo é a maior entre as versões corrigidas mínimas dos achados do pacote.
-Ela não é verificada contra advisories que não afetam a versão atual; por isso o
-relatório recomenda reexecutar a auditoria após atualizar.
+The target is the highest of the minimum fixed versions of the package's findings.
+It is not checked against advisories that do not affect the current version, so the
+report recommends re-running the audit after upgrading.
 """
 
 from __future__ import annotations

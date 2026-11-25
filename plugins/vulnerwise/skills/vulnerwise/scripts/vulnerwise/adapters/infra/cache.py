@@ -1,10 +1,10 @@
-"""Cache local em arquivos JSON e política de busca (rede, cache válido, cache expirado).
+"""Local JSON file cache and the fetch policy (network, valid cache, stale cache).
 
-Política de `CachedFetcher.fetch`:
-1. cache dentro da validade  -> usa o cache (CACHED);
-2. senão consulta a rede     -> grava e usa (OK);
-3. rede falhou e há cache    -> usa o cache expirado (STALE: modo degradado);
-4. rede falhou e não há cache -> UNAVAILABLE.
+`CachedFetcher.fetch` policy:
+1. cache still valid          -> use the cache (CACHED);
+2. otherwise query the network -> store and use it (OK);
+3. network failed, cache exists -> use the stale cache (STALE: degraded mode);
+4. network failed, no cache   -> UNAVAILABLE.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ class JsonFileCache:
                 fh.write(payload)
             os.replace(tmp, path)
         except OSError:
-            pass  # cache é otimização: falha de escrita não interrompe a auditoria
+            pass  # the cache is an optimisation: a write failure does not stop the audit
         return stored_at
 
 
@@ -93,7 +93,7 @@ class CachedFetcher:
         return self.cache.clock
 
     def lookup(self, key: str, ttl: timedelta) -> tuple[CacheEntry | None, bool]:
-        """Retorna (entrada, está_válida)."""
+        """Return (entry, is_valid)."""
         entry = self.cache.get(key)
         if entry is None:
             return None, False
@@ -121,7 +121,7 @@ class CachedFetcher:
 
 
 def combine_states(states: Iterable[SourceState]) -> SourceState:
-    """Estado agregado de várias buscas de uma mesma fonte."""
+    """Combined state of several fetches from one source."""
     items = list(states)
     if not items:
         return SourceState.SKIPPED

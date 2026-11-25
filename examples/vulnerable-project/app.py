@@ -1,7 +1,7 @@
-"""Código propositalmente inseguro para o teste manual do vulnerwise.
+"""Deliberately unsafe code for manual testing of vulnerwise.
 
-Não execute. Serve para demonstrar o "uso provável" (imports dos pacotes afetados)
-e os achados do Bandit (--bandit).
+Do not run it. It demonstrates "probable usage" (imports of affected packages)
+and Bandit findings (--bandit).
 """
 
 import pickle
@@ -12,32 +12,32 @@ import requests
 import yaml
 from PIL import Image
 
-API_TOKEN = "token-de-exemplo-nao-use"
+API_TOKEN = "example-token-do-not-use"
 
 
-def carregar_config(dados: bytes) -> object:
-    return yaml.load(dados)  # inseguro: yaml.load sem SafeLoader
+def load_config(data: bytes) -> object:
+    return yaml.load(data)  # unsafe: yaml.load without SafeLoader
 
 
-def restaurar(dados: bytes) -> object:
-    return pickle.loads(dados)  # inseguro: desserialização de dados não confiáveis
+def restore(data: bytes) -> object:
+    return pickle.loads(data)  # unsafe: deserializing untrusted data
 
 
-def executar(comando: str) -> None:
-    subprocess.run(comando, shell=True)  # inseguro: shell=True
+def run(command: str) -> None:
+    subprocess.run(command, shell=True)  # unsafe: shell=True
 
 
-def calcular(expressao: str) -> object:
-    return eval(expressao)  # inseguro: eval
+def compute(expression: str) -> object:
+    return eval(expression)  # unsafe: eval
 
 
-def renderizar(modelo: str) -> str:
-    return jinja2.Template(modelo).render()
+def render(template: str) -> str:
+    return jinja2.Template(template).render()
 
 
-def baixar(url: str) -> bytes:
+def download(url: str) -> bytes:
     return requests.get(url, timeout=10).content
 
 
-def miniatura(caminho: str) -> None:
-    Image.open(caminho).thumbnail((64, 64))
+def thumbnail(path: str) -> None:
+    Image.open(path).thumbnail((64, 64))

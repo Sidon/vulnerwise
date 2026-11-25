@@ -1,4 +1,4 @@
-"""setup.cfg (configparser) e setup.py (análise estática com ast, nunca executado)."""
+"""setup.cfg (configparser) and setup.py (static analysis with ast, never executed)."""
 
 from __future__ import annotations
 

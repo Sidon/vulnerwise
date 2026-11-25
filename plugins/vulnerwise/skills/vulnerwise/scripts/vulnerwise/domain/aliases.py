@@ -1,7 +1,7 @@
-"""Unificação de vulnerabilidades que são a mesma por aliases (CVE/GHSA/PYSEC/OSV).
+"""Merging of vulnerabilities that are the same through aliases (CVE/GHSA/PYSEC/OSV).
 
-Ao unir registros de fontes diferentes, intervalos e versões afetadas são somados
-(postura conservadora) e todas as notas CVSS são mantidas para expor divergências.
+When records from different sources are merged, affected ranges and versions are combined
+(a conservative stance) and every CVSS score is kept to expose disagreement.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def _merge_group(group: list[Vulnerability]) -> Vulnerability:
 
 
 def merge(vulns: Iterable[Vulnerability]) -> list[Vulnerability]:
-    """Agrupa por pacote e por componentes conexos de IDs compartilhados."""
+    """Group by package and by connected components of shared IDs."""
     items = list(vulns)
     parent = list(range(len(items)))
 

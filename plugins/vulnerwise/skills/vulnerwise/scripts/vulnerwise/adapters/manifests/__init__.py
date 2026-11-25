@@ -1,4 +1,4 @@
-"""Adaptadores de manifesto e descoberta de arquivos no projeto."""
+"""Manifest adapters and file discovery in the project."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def default_readers() -> list[ManifestReader]:
 def discover(
     root: Path, readers: Sequence[ManifestReader], max_depth: int = 4
 ) -> list[tuple[Path, ManifestReader]]:
-    """Encontra manifestos sob `root`, ignorando ambientes virtuais e artefatos de build."""
+    """Find manifests under `root`, skipping virtualenvs and build artifacts."""
     if root.is_file():
         return [(root, r) for r in readers if r.can_read(root)][:1]
     found: list[tuple[Path, ManifestReader]] = []

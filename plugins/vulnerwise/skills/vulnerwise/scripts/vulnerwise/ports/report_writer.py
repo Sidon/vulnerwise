@@ -1,4 +1,4 @@
-"""Porta de saída: renderização do relatório."""
+"""Output port: report rendering."""
 
 from __future__ import annotations
 

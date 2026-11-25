@@ -1,4 +1,4 @@
-"""Regras de risco. A nota CVSS publicada fica separada da classificação desta análise."""
+"""Risk rules. The published CVSS score is kept separate from this analysis's risk level."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from vulnerwise.domain.vulnerability import CvssScore
 
 
 class RiskLevel(enum.Enum):
-    """Classificação consolidada. A ordem de declaração é a ordem de prioridade."""
+    """Consolidated level. Declaration order is priority order."""
 
     CRITICAL = "Critical"
     HIGH = "High"
@@ -43,7 +43,7 @@ class RiskScore:
 
 
 def best_cvss(scores: Sequence[CvssScore]) -> CvssScore | None:
-    """CVSS de maior nota entre os publicados (postura conservadora)."""
+    """Highest CVSS score among those published (conservative stance)."""
     scored = [s for s in scores if s.score is not None]
     if not scored:
         return None
@@ -51,7 +51,7 @@ def best_cvss(scores: Sequence[CvssScore]) -> CvssScore | None:
 
 
 def severity_divergence(scores: Sequence[CvssScore]) -> bool:
-    """True quando as fontes atribuem severidades qualitativas diferentes."""
+    """True when the sources give different qualitative severities."""
     severities = {severity_from_score(s.score) for s in scores if s.score is not None}
     return len(severities) > 1
 
@@ -89,10 +89,10 @@ def assess(status: Status, cvss: Sequence[CvssScore], kev: KevStatus, usage: Usa
 
 
 def overall_risk(scores: Iterable[RiskScore], incomplete: bool) -> RiskLevel:
-    """Risco geral do projeto.
+    """Overall project risk.
 
-    `incomplete` indica fonte indisponível ou dependência sem versão determinada:
-    nesse caso a ausência de achados confirmados vira Indeterminado, nunca "seguro".
+    `incomplete` means an unavailable source or a dependency with no determined version:
+    then no confirmed findings means Indeterminate, never "safe".
     """
     levels = [s.level for s in scores]
     confirmed = [lv for lv in levels if lv not in (RiskLevel.INDETERMINATE, RiskLevel.NONE)]

@@ -50,7 +50,7 @@ def audit(*sources: FakeSource, **kw: object) -> AuditProject:
     return AuditProject(list(sources), clock=lambda: NOW, **kw)  # type: ignore[arg-type]
 
 
-# --- resolução de manifestos -------------------------------------------------
+# --- manifest resolution -----------------------------------------------------
 
 
 def test_lock_wins_over_declaration_and_inherits_direct_and_group() -> None:
@@ -105,7 +105,7 @@ def test_environment_wins_over_lock() -> None:
     assert "take precedence" in warnings[0]
 
 
-# --- caso de uso ------------------------------------------------------------
+# --- use case --------------------------------------------------------------
 
 
 def test_affected_pinned_dependency_in_kev_is_critical() -> None:
@@ -128,10 +128,10 @@ def test_clean_complete_audit_reports_none_confirmed_not_safe() -> None:
 
 
 def test_source_failure_degrades_and_never_reports_clean() -> None:
-    report = audit(FakeSource(error=OSError("sem rede"))).run("demo", [REQS])
+    report = audit(FakeSource(error=OSError("network down"))).run("demo", [REQS])
     assert report.degraded
     assert report.sources[0].state is SourceState.UNAVAILABLE
-    assert "sem rede" in report.sources[0].detail
+    assert "network down" in report.sources[0].detail
     assert report.overall is RiskLevel.INDETERMINATE
 
 
@@ -167,7 +167,7 @@ def test_floating_dependencies_are_grouped_not_flooding_table() -> None:
     vulns = [
         vuln("CVE-2021-1", "django", "3.2.20", cvss=(V98,)),
         vuln("CVE-2021-2", "django", "3.2.25"),
-        vuln("CVE-2019-1", "django", "2.2.1"),  # abaixo da faixa: não afeta
+        vuln("CVE-2019-1", "django", "2.2.1"),  # below the range: not affected
     ]
     report = audit(FakeSource(vulns=vulns), kev=FakeKev()).run("demo", [decl])
     assert report.findings == ()
@@ -221,11 +221,11 @@ def test_findings_sorted_and_warnings_collected() -> None:
     decl = manifest(
         "requirements.txt", ManifestKind.DECLARED, ("django", "==3.2.5"), ("pyyaml", "==5.3")
     )
-    decl.warnings.append("requirements.txt:9: requisito inválido")
+    decl.warnings.append("requirements.txt:9: invalid requirement")
     vulns = [vuln("CVE-2020-1", "pyyaml", "5.4", cvss=(V59,)), DJANGO_VULN]
-    report = audit(FakeSource(vulns=vulns)).run("demo", [decl], warnings=["aviso da CLI"])
+    report = audit(FakeSource(vulns=vulns)).run("demo", [decl], warnings=["CLI warning"])
     assert [f.package.name for f in report.findings] == ["django", "pyyaml"]
-    assert report.warnings == ("aviso da CLI", "requirements.txt:9: requisito inválido")
+    assert report.warnings == ("CLI warning", "requirements.txt:9: invalid requirement")
     assert report.manifests[0].packages == 2
 
 

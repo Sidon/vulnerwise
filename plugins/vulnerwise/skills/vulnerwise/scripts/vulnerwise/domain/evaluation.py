@@ -1,11 +1,11 @@
-"""Decide se uma dependência é afetada por uma vulnerabilidade.
+"""Decide whether a dependency is affected by a vulnerability.
 
-Regras:
-- versão fixada: compara com os intervalos publicados pela fonte;
-- versão flutuante: nunca vira "afetado" nem "seguro" por suposição. Se a faixa
-  intersecta um intervalo afetado, o resultado é indeterminado; se não intersecta
-  nenhum intervalo publicado, é "não afetado conforme a fonte";
-- versão desconhecida ou fonte sem intervalos: indeterminado.
+Rules:
+- pinned version: compare with the ranges published by the source;
+- floating version: never "affected" or "safe" by assumption. If the range
+  overlaps an affected range, the result is indeterminate; if it overlaps
+  no published range, it is "not affected according to the source";
+- unknown version or a source without ranges: indeterminate.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ class _Bound:
 
 @dataclass(frozen=True)
 class _Interval:
-    lower: _Bound | None  # None = sem limite inferior
-    upper: _Bound | None  # None = sem limite superior
+    lower: _Bound | None  # None = no lower bound
+    upper: _Bound | None  # None = no upper bound
 
     def is_empty(self) -> bool:
         if self.lower is None or self.upper is None:
@@ -59,15 +59,15 @@ def _min_upper(a: _Bound | None, b: _Bound | None) -> _Bound | None:
 
 
 def _bump(release: tuple[int, ...]) -> PkgVersion:
-    """Primeira versão após o prefixo: (1, 4) -> 1.5.dev0."""
+    """First version after the prefix: (1, 4) -> 1.5.dev0."""
     head = (*release[:-1], release[-1] + 1)
     return PkgVersion(".".join(map(str, head)) + ".dev0")
 
 
 def spec_interval(spec: SpecifierSet) -> _Interval | None:
-    """Envoltória convexa da faixa. `!=` é ignorado (alarga a faixa: conservador).
+    """Convex hull of the range. `!=` is ignored (it widens the range: conservative).
 
-    Retorna None para formas não suportadas (ex.: `===` arbitrário).
+    Return None for unsupported forms (e.g. arbitrary `===`).
     """
     lower: _Bound | None = None
     upper: _Bound | None = None

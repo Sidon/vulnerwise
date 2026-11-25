@@ -31,14 +31,14 @@ def test_requirements_parsing() -> None:
     assert res.kind is ManifestKind.DECLARED
     assert pk["django"].version.pin is PinKind.PINNED
     assert pk["django"].evidence == "requirements.txt:5"
-    assert pk["requests"].version.pin is PinKind.FLOATING  # continuação + --hash
+    assert pk["requests"].version.pin is PinKind.FLOATING  # continuation + --hash
     assert pk["requests"].line == 6
     assert pk["pyyaml"].version.spec == "~=5.3"
     assert pk["flask"].version.pin is PinKind.UNKNOWN
     assert pk["pkg"].version.pin is PinKind.UNKNOWN  # URL direta
-    assert pk["ylib"].version.pin is PinKind.UNKNOWN  # editável
-    assert pk["numpy"].version.exact == "1.21.0"  # marcador não impede leitura
-    # -r incluído, com evidência no arquivo de origem e sem laço infinito
+    assert pk["ylib"].version.pin is PinKind.UNKNOWN  # editable
+    assert pk["numpy"].version.exact == "1.21.0"  # a marker does not prevent reading
+    # -r include, with evidence in the source file and no infinite loop
     assert pk["urllib3"].evidence == "requirements-base.txt:2"
     assert "invalid" not in pk
 
@@ -101,7 +101,7 @@ def test_pyproject_poetry() -> None:
     assert "python" not in pk
     assert pk["django"].version.spec == ">=3.2,<4.0.0"
     assert pk["django"].line == 7
-    assert pk["requests"].version.exact == "2.25.0"  # versão nua = exata no Poetry
+    assert pk["requests"].version.exact == "2.25.0"  # a bare Poetry version means exact
     assert pk["pyyaml"].version.spec == ">=5.3,<5.4"
     assert pk["mylib"].version.pin is PinKind.UNKNOWN
     assert pk["weird"].version.pin is PinKind.UNKNOWN
@@ -197,7 +197,7 @@ def test_setup_py_static_analysis_never_executes() -> None:
     root = FIX / "setuptools"
     res = SetupPyReader().read(root / "setup.py", root)
     pk = by_name(res.packages)
-    # install_requires = REQS + [...] é dinâmico: não é lido, e isso é avisado
+    # install_requires = REQS + [...] is dynamic: not read, and a warning says so
     assert "django" not in pk
     assert pk["pyyaml"].group == "optional:yaml"
     assert pk["pyyaml"].line == 14

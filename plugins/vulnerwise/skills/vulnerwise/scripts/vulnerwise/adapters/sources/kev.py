@@ -1,6 +1,6 @@
-"""CISA Known Exploited Vulnerabilities: indica exploração ativa conhecida.
+"""CISA Known Exploited Vulnerabilities: known active exploitation.
 
-Ausência no catálogo NÃO significa que a vulnerabilidade não é explorada.
+Absence from the catalog does NOT mean the vulnerability is not exploited.
 """
 
 from __future__ import annotations

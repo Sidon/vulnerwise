@@ -1,4 +1,4 @@
-"""Utilitários compartilhados pelos leitores de manifesto."""
+"""Helpers shared by the manifest readers."""
 
 from __future__ import annotations
 
@@ -18,13 +18,13 @@ def rel(path: Path, root: Path) -> str:
 
 
 def _name_pattern(name: str) -> str:
-    # PEP 503: '-', '_' e '.' são equivalentes e sem diferença de caixa.
+    # PEP 503: '-', '_' and '.' are equivalent, and case does not matter.
     parts = re.split(r"[-_.]+", name)
     return r"[-_.]+".join(re.escape(p) for p in parts)
 
 
 def find_line(text: str, name: str, template: str = r"(?<![\w.-]){name}(?![\w.-])") -> int | None:
-    """Linha (1-based) da primeira ocorrência do nome; usada só como evidência."""
+    """Line (1-based) of the first occurrence of the name; used only as evidence."""
     pattern = re.compile(template.format(name=_name_pattern(name)), re.IGNORECASE)
     for n, line in enumerate(text.splitlines(), start=1):
         if pattern.search(line):
@@ -40,7 +40,7 @@ def requirement_to_package(
     direct: bool = True,
     group: str | None = None,
 ) -> tuple[Package | None, str | None]:
-    """Converte uma string PEP 508 em Package. Retorna (pacote, aviso)."""
+    """Convert a PEP 508 string into a Package. Return (package, warning)."""
     try:
         req = Requirement(text)
     except InvalidRequirement as exc:

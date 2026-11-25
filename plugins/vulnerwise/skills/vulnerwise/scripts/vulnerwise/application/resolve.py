@@ -1,8 +1,8 @@
-"""Combina os manifestos lidos em uma lista de dependências efetivas.
+"""Combine the manifests read into one list of effective dependencies.
 
-Cada diretório é uma unidade (subprojetos de um monorepo não se misturam). Dentro da
-unidade vale: ambiente (pip freeze) > lock > declarado. Do arquivo declarado herdam-se
-a marcação de dependência direta e o grupo.
+Each directory is a unit (subprojects of a monorepo do not mix). Within a unit:
+environment (pip freeze) > lock > declared. The declared file provides the
+direct-dependency flag and the group.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def _dedupe(packages: Sequence[Package]) -> list[Package]:
 
 
 def _pick_declared(entries: list[Package]) -> list[Package]:
-    """Se houver versões fixadas para o nome, descarta as faixas (menos específicas)."""
+    """If the name has pinned versions, drop the (less specific) ranges."""
     pinned = [p for p in entries if p.version.pin is PinKind.PINNED]
     return _dedupe(pinned or entries)
 

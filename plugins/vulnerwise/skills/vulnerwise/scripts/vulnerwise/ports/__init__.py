@@ -1,4 +1,4 @@
-"""Portas: contratos entre a aplicação e o mundo externo."""
+"""Ports: contracts between the application and the outside world."""
 
 from vulnerwise.ports.manifest_reader import ManifestKind, ManifestReader, ManifestResult
 from vulnerwise.ports.report_writer import ReportWriter

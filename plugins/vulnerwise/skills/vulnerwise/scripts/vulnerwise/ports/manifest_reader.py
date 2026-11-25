@@ -1,4 +1,4 @@
-"""Porta de leitura de manifestos de dependências."""
+"""Port for reading dependency manifests."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from vulnerwise.domain.package import Package
 
 
 class ManifestKind(enum.Enum):
-    """Define a precedência: lock > ambiente (pip freeze) > declaração."""
+    """Defines precedence: environment (pip freeze) > lock > declaration."""
 
     DECLARED = "declared"
     ENVIRONMENT = "environment"
@@ -31,9 +31,9 @@ class ManifestReader(Protocol):
     kind: ManifestKind
 
     def can_read(self, path: Path) -> bool:
-        """Indica se o arquivo pertence a este formato (apenas pelo nome)."""
+        """Whether the file belongs to this format (by name only)."""
         ...
 
     def read(self, path: Path, root: Path) -> ManifestResult:
-        """Lê o arquivo. `root` serve para registrar a evidência com caminho relativo."""
+        """Read the file. `root` is used to record evidence as a relative path."""
         ...

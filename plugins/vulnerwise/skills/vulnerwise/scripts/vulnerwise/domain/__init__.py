@@ -1,4 +1,4 @@
-"""Domínio: entidades e regras puras, sem I/O."""
+"""Domain: entities and pure rules, no I/O."""
 
 from vulnerwise.domain.aliases import merge
 from vulnerwise.domain.cvss import Severity, base_score_v3, severity_from_score

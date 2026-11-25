@@ -1,4 +1,4 @@
-# comentário
+# comment
 -r requirements-base.txt
 -c constraints.txt
 --index-url https://pypi.org/simple

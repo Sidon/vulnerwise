@@ -1,7 +1,7 @@
-"""Bandit (PyCQA): padrões inseguros no código. Opcional; só roda se estiver instalado.
+"""Bandit (PyCQA): unsafe patterns in the code. Optional; runs only when installed.
 
-Cobre, entre outros: eval/exec (B307), pickle (B301/B403), yaml.load (B506),
-subprocess com shell=True (B602/B604), senhas e tokens fixos no código (B105-B107).
+Covers, among others: eval/exec (B307), pickle (B301/B403), yaml.load (B506),
+subprocess with shell=True (B602/B604), hard-coded passwords and tokens (B105-B107).
 """
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ class BanditAnalyzer:
             )  # fmt: skip
         except (OSError, subprocess.TimeoutExpired) as exc:
             return self._status(SourceState.UNAVAILABLE, str(exc)), []
-        # Código 1 significa "problemas encontrados": vale o JSON.
+        # Exit code 1 means "issues found": the JSON is still valid.
         try:
             payload = json.loads(proc.stdout)
         except json.JSONDecodeError:

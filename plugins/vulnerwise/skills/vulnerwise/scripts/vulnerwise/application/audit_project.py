@@ -1,4 +1,4 @@
-"""Caso de uso "auditar projeto": liga manifestos, fontes, enriquecimento e domínio."""
+""" "Audit project" use case: connects manifests, sources, enrichment and the domain."""
 
 from __future__ import annotations
 
@@ -110,7 +110,7 @@ class AuditProject:
                 break
             try:
                 result = source.query(queries)
-            except Exception as exc:  # uma fonte com defeito não derruba a auditoria
+            except Exception as exc:  # a broken source does not bring down the audit
                 statuses.append(SourceStatus(source.name, SourceState.UNAVAILABLE, str(exc)))
                 continue
             statuses.append(result.status)
@@ -132,7 +132,7 @@ class AuditProject:
     def _enrich_severity(
         self, findings: list[Finding], statuses: list[SourceStatus]
     ) -> list[Finding]:
-        """Busca CVSS no NVD apenas para achados relevantes que ainda não têm nota."""
+        """Fetch CVSS from NVD only for relevant findings that have no score yet."""
         if self._severity is None:
             return findings
         missing = {
@@ -203,8 +203,8 @@ class AuditProject:
     def _split(
         findings: list[Finding],
     ) -> tuple[list[Finding], list[UnresolvedPackage], int]:
-        """Separa achados de versões fixadas (tabela principal) dos de versões
-        flutuantes/desconhecidas, que são agrupados por dependência."""
+        """Split findings for pinned versions (main table) from those for
+        floating/unknown versions, which are grouped per dependency."""
         main: list[Finding] = []
         grouped: dict[Package, list[Finding]] = defaultdict(list)
         not_affected = 0
