@@ -1,4 +1,10 @@
-"""Aggregate of an audit result and the state of each source consulted."""
+"""The audit result: findings, grouped indeterminate dependencies and source states.
+
+`AuditReport` is what every report writer renders. It also decides whether the
+result is degraded: a required source (OSV.dev, CISA KEV) that failed or answered
+only partly limits the conclusion, while an optional source (NVD, EPSS, pip-audit)
+that failed is only listed.
+"""
 
 from __future__ import annotations
 
@@ -17,6 +23,17 @@ from vulnerwise.domain.status import KevStatus
 
 
 class SourceState(enum.Enum):
+    """How a source answered during this run.
+
+    Attributes:
+        OK: Queried over the network now.
+        CACHED: Served from a cache entry that is still valid.
+        STALE: The network failed and an expired cache entry was used.
+        PARTIAL: Some queries failed or were skipped (e.g. a rate limit).
+        UNAVAILABLE: The network failed and nothing was cached.
+        SKIPPED: Nothing to query.
+    """
+
     OK = "queried"
     CACHED = "cached"
     STALE = "stale cache (offline)"
@@ -30,6 +47,18 @@ _DEGRADED = {SourceState.STALE, SourceState.PARTIAL, SourceState.UNAVAILABLE}
 
 @dataclass(frozen=True)
 class SourceStatus:
+    """The state of one source in this run, shown in "Consulted sources".
+
+    Attributes:
+        name: Display name, e.g. ``"OSV.dev"``.
+        state: How the source answered.
+        detail: Plain-English detail (counts, failures, catalog version).
+        url: Endpoint or documentation URL.
+        retrieved_at: When the data was originally fetched. For cached data this is
+            the original query date, not the time of this run.
+        required: True for sources the conclusion depends on (OSV.dev, CISA KEV).
+    """
+
     name: str
     state: SourceState
     detail: str = ""
@@ -39,11 +68,14 @@ class SourceStatus:
 
     @property
     def degraded(self) -> bool:
+        """True when a required source was stale, partial or unavailable."""
         return self.required and self.state in _DEGRADED
 
 
 @dataclass(frozen=True)
 class ManifestInfo:
+    """A manifest that was read: path, kind (declared, lock, environment) and package count."""
+
     source: str
     kind: str
     packages: int
@@ -51,9 +83,15 @@ class ManifestInfo:
 
 @dataclass(frozen=True)
 class UnresolvedPackage:
-    """Dependency with no determined version that has published advisories.
+    """A dependency with no determined version that has published advisories.
 
-    Its findings are all indeterminate; they are grouped to keep the report readable.
+    A floating range can match dozens of advisories. Listing each as its own row
+    would bury the pinned findings, so they are grouped per dependency with a
+    suggested lower bound.
+
+    Attributes:
+        package: The dependency (floating or unknown version).
+        findings: Its indeterminate findings, sorted by priority.
     """
 
     package: Package
@@ -61,12 +99,14 @@ class UnresolvedPackage:
 
     @property
     def reason(self) -> str:
+        """Why the result is indeterminate, in plain English."""
         if self.package.version.pin is PinKind.FLOATING:
             return f"range '{self.package.version.spec}' allows affected versions"
         return "version not identified"
 
     @property
     def max_cvss(self) -> float | None:
+        """Highest CVSS score among the findings, or None if none is scored."""
         scores = [
             f.risk.cvss.score
             for f in self.findings
@@ -76,11 +116,17 @@ class UnresolvedPackage:
 
     @property
     def kev_count(self) -> int:
+        """Number of findings with a CVE in CISA KEV."""
         return sum(f.kev is KevStatus.LISTED for f in self.findings)
 
     @property
     def suggested_floor(self) -> str | None:
-        """Highest fixed version among the findings; None if any has no fix."""
+        """Lower bound that clears every finding: the highest fixed version.
+
+        Returns:
+            The version, or None when any finding has no published fix or a fixed
+            version is not valid PEP 440 (no bound is better than a wrong one).
+        """
         fixes: list[PkgVersion] = []
         for f in self.findings:
             if f.fixed_version is None:
@@ -94,6 +140,21 @@ class UnresolvedPackage:
 
 @dataclass(frozen=True)
 class AuditReport:
+    """Everything one audit run found, ready for a report writer.
+
+    Attributes:
+        project: Project name (the audited directory).
+        generated_at: When the report was produced (UTC).
+        manifests: Manifests read.
+        packages: Resolved dependencies.
+        findings: Findings for pinned versions (affected or indeterminate), sorted.
+        unresolved: Floating or unknown dependencies with advisories, grouped.
+        sources: State of every source consulted, in query order.
+        warnings: Manifest-reading warnings, deduplicated.
+        not_affected: Count of evaluations outside the affected ranges.
+        code_issues: Unsafe code patterns (only with Bandit), sorted.
+    """
+
     project: str
     generated_at: datetime
     manifests: tuple[ManifestInfo, ...]
@@ -107,10 +168,12 @@ class AuditReport:
 
     @property
     def degraded(self) -> bool:
+        """True when any required source failed; the conclusion is then limited."""
         return any(s.degraded for s in self.sources)
 
     @property
     def overall(self) -> RiskLevel:
+        """Overall project risk; INDETERMINATE when degraded or anything is unresolved."""
         scores = [f.risk for f in self.findings]
         scores += [f.risk for u in self.unresolved for f in u.findings]
         return overall_risk(scores, incomplete=self.degraded or bool(self.unresolved))

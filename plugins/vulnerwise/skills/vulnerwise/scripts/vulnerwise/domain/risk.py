@@ -1,4 +1,10 @@
-"""Risk rules. The published CVSS score is kept separate from this analysis's risk level."""
+"""Risk rules: how a finding's risk level is derived from published evidence.
+
+The published CVSS score and this analysis's risk level are kept separate. The
+level starts from the CVSS severity band and is raised to Critical by a CISA KEV
+listing. Nothing else moves it: probable usage and EPSS are context and ordering
+only, and an indeterminate status stays Indeterminate whatever its CVSS.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +18,12 @@ from vulnerwise.domain.vulnerability import CvssScore
 
 
 class RiskLevel(enum.Enum):
-    """Consolidated level. Declaration order is priority order."""
+    """Risk level of a finding or of the whole project.
+
+    Declaration order is priority order, exposed by `rank` for sorting.
+    `NONE` ("None confirmed") is only reached by a complete analysis; an incomplete
+    one ends at `INDETERMINATE`.
+    """
 
     CRITICAL = "Critical"
     HIGH = "High"
@@ -23,6 +34,7 @@ class RiskLevel(enum.Enum):
 
     @property
     def rank(self) -> int:
+        """Sort position: 0 for CRITICAL, increasing towards NONE."""
         return list(RiskLevel).index(self)
 
 
@@ -37,13 +49,29 @@ _FROM_SEVERITY = {
 
 @dataclass(frozen=True)
 class RiskScore:
+    """A risk level with the evidence behind it.
+
+    Attributes:
+        level: The derived risk level.
+        cvss: The CVSS score that set the level (the highest published), if any.
+        reasons: Plain-English reasons, shown in the report's details.
+    """
+
     level: RiskLevel
     cvss: CvssScore | None
     reasons: tuple[str, ...]
 
 
 def best_cvss(scores: Sequence[CvssScore]) -> CvssScore | None:
-    """Highest CVSS score among those published (conservative stance)."""
+    """Pick the highest published CVSS score, a conservative stance.
+
+    Args:
+        scores: Scores from every source; entries without a numeric score are skipped.
+
+    Returns:
+        The highest score (ties broken by the newer CVSS version), or None when no
+        source gives a numeric score.
+    """
     scored = [s for s in scores if s.score is not None]
     if not scored:
         return None
@@ -51,12 +79,40 @@ def best_cvss(scores: Sequence[CvssScore]) -> CvssScore | None:
 
 
 def severity_divergence(scores: Sequence[CvssScore]) -> bool:
-    """True when the sources give different qualitative severities."""
+    """Tell whether the sources put the vulnerability in different severity bands.
+
+    The report marks such findings with a dagger, since the highest score was used.
+
+    Args:
+        scores: Scores from every source.
+
+    Returns:
+        True when at least two numeric scores fall into different CVSS bands.
+    """
     severities = {severity_from_score(s.score) for s in scores if s.score is not None}
     return len(severities) > 1
 
 
 def assess(status: Status, cvss: Sequence[CvssScore], kev: KevStatus, usage: Usage) -> RiskScore:
+    """Derive the risk level of one finding.
+
+    Rules, in order:
+
+    1. Not affected: level NONE.
+    2. Indeterminate: level INDETERMINATE, with the best CVSS kept for context.
+    3. Affected: the band of the highest CVSS score; INDETERMINATE if no score.
+    4. A KEV listing raises an affected finding to CRITICAL.
+    5. Usage only adds a reason; it never changes the level.
+
+    Args:
+        status: The evaluation status.
+        cvss: Every CVSS score published for the vulnerability.
+        kev: KEV presence of its CVEs.
+        usage: Whether the package is imported by the project.
+
+    Returns:
+        The level, the CVSS score that set it, and the reasons.
+    """
     if status is Status.NOT_AFFECTED:
         return RiskScore(RiskLevel.NONE, None, ("version outside the affected range",))
     if status is Status.INDETERMINATE:
@@ -89,10 +145,19 @@ def assess(status: Status, cvss: Sequence[CvssScore], kev: KevStatus, usage: Usa
 
 
 def overall_risk(scores: Iterable[RiskScore], incomplete: bool) -> RiskLevel:
-    """Overall project risk.
+    """Derive the overall project risk from its findings.
 
-    `incomplete` means an unavailable source or a dependency with no determined version:
-    then no confirmed findings means Indeterminate, never "safe".
+    The most severe confirmed level wins. With no confirmed finding, the result is
+    `NONE` only when the analysis is complete; otherwise `INDETERMINATE`, never a
+    claim of safety.
+
+    Args:
+        scores: Risk of every finding, including indeterminate ones.
+        incomplete: True when a required source failed or a dependency has no
+            determined version.
+
+    Returns:
+        The project's overall risk level.
     """
     levels = [s.level for s in scores]
     confirmed = [lv for lv in levels if lv not in (RiskLevel.INDETERMINATE, RiskLevel.NONE)]

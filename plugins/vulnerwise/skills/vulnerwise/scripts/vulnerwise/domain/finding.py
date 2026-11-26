@@ -1,4 +1,10 @@
-"""Finding: a vulnerability evaluated against one project dependency."""
+"""Finding: one vulnerability evaluated against one project dependency.
+
+A finding joins the evaluation result (status, reason, fixed version) with the
+enrichment added later by the application layer: CISA KEV, FIRST EPSS and probable
+usage. Its risk level is derived, never stored, so it always follows the rules in
+`vulnerwise.domain.risk`.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +18,24 @@ from vulnerwise.domain.vulnerability import EpssScore, Vulnerability
 
 @dataclass(frozen=True)
 class Finding:
+    """A vulnerability evaluated against a dependency, with its enrichment.
+
+    Attributes:
+        package: The dependency, with the manifest evidence.
+        vulnerability: The merged advisory (all IDs, ranges, CVSS scores, sources).
+        status: Affected, not affected or indeterminate.
+        reason: Plain-English explanation of the status, shown as is in the report.
+        fixed_version: Lowest version outside the affected ranges, or None when no
+            fix is published or it cannot be derived.
+        kev: Whether a CVE of the finding is in CISA KEV (or KEV was not queried).
+        usage: Whether the package is imported by the project code.
+        usage_evidence: ``file:line`` locations of the imports found.
+        epss: Highest EPSS among the finding's CVEs, by percentile.
+        epss_checked: True when EPSS was queried for every CVE of the finding. With
+            `epss` None it means FIRST publishes no score; with it False, EPSS was
+            not queried or the finding has no CVE.
+    """
+
     package: Package
     vulnerability: Vulnerability
     status: Status
@@ -26,6 +50,7 @@ class Finding:
 
     @property
     def risk(self) -> RiskScore:
+        """Risk level and reasons, from status, CVSS, KEV and usage (never EPSS)."""
         return assess(self.status, self.vulnerability.cvss, self.kev, self.usage)
 
     def sort_key(self) -> tuple[int, int, float, float, int, str, str]:

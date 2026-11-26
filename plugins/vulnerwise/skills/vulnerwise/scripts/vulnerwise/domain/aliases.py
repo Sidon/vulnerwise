@@ -1,7 +1,16 @@
-"""Merging of vulnerabilities that are the same through aliases (CVE/GHSA/PYSEC/OSV).
+"""Merge records that describe the same vulnerability under different IDs.
 
-When records from different sources are merged, affected ranges and versions are combined
-(a conservative stance) and every CVSS score is kept to expose disagreement.
+OSV.dev, pip-audit and the advisory databases behind them often publish one flaw
+several times: a CVE, a GHSA and a PYSEC record that list each other as aliases.
+Reporting them separately would inflate the finding count, so records of the same
+package that share any ID are merged into one `Vulnerability`.
+
+The merge is deliberately conservative:
+
+* affected ranges and listed versions are combined (a union), so a version that any
+  source calls affected stays affected;
+* every CVSS score is kept, so the report can show when sources disagree;
+* the record is withdrawn only if every source withdrew it.
 """
 
 from __future__ import annotations
@@ -15,10 +24,16 @@ T = TypeVar("T")
 
 
 def _unique(items: Iterable[T]) -> tuple[T, ...]:
+    """Drop duplicates while keeping the first-seen order (for stable reports)."""
     return tuple(dict.fromkeys(items))
 
 
 def _merge_group(group: list[Vulnerability]) -> Vulnerability:
+    """Combine records already known to be the same vulnerability.
+
+    The displayed ID follows `preferred_id` (CVE > GHSA > PYSEC); every other ID
+    becomes an alias. The first non-empty summary is kept.
+    """
     ids: set[str] = set()
     for v in group:
         ids |= v.all_ids
@@ -39,7 +54,26 @@ def _merge_group(group: list[Vulnerability]) -> Vulnerability:
 
 
 def merge(vulns: Iterable[Vulnerability]) -> list[Vulnerability]:
-    """Group by package and by connected components of shared IDs."""
+    """Merge vulnerabilities of the same package that share any ID.
+
+    Sharing is transitive: if A lists B as an alias and B lists C, all three become
+    one record even when A and C never mention each other. The grouping is a
+    union-find over `(package, id)` pairs, so the same CVE in two different packages
+    stays two findings.
+
+    Args:
+        vulns: Records from every source, in any order. Duplicates are allowed.
+
+    Returns:
+        One merged `Vulnerability` per group, in the order the groups were first seen.
+
+    Example:
+        >>> from vulnerwise.domain.vulnerability import Vulnerability
+        >>> a = Vulnerability("GHSA-1", "pyyaml", aliases=frozenset({"CVE-1"}))
+        >>> b = Vulnerability("PYSEC-1", "pyyaml", aliases=frozenset({"CVE-1"}))
+        >>> [v.id for v in merge([a, b])]
+        ['CVE-1']
+    """
     items = list(vulns)
     parent = list(range(len(items)))
 

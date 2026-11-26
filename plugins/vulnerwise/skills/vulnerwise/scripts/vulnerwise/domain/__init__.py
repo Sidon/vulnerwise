@@ -1,4 +1,10 @@
-"""Domain: entities and pure rules, no I/O."""
+"""Domain layer: entities and pure rules of the audit, with no I/O.
+
+Nothing here touches the network, the file system or the clock. Every rule that
+decides what the report may claim lives in this package and is covered by tests:
+version classification (`package`), affected/not affected/indeterminate
+(`evaluation`), alias merging (`aliases`), CVSS (`cvss`) and risk (`risk`).
+"""
 
 from vulnerwise.domain.aliases import merge
 from vulnerwise.domain.cvss import Severity, base_score_v3, severity_from_score

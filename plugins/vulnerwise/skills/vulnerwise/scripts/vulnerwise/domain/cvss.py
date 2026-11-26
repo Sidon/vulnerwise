@@ -1,7 +1,12 @@
-"""CVSS 3.x base score computed from the vector (FIRST CVSS v3.1 specification).
+"""CVSS base scores and qualitative severity bands.
 
-CVSS 4.0 is not computed here: the formula depends on large tables. A 4.0 score is
-only used when a source (e.g. NVD) publishes it.
+OSV.dev often publishes only a CVSS vector, not the score. This module computes the
+CVSS 3.0 and 3.1 base score from the vector, following the FIRST specification
+(https://www.first.org/cvss/v3.1/specification-document), including the different
+round-up rules of the two versions.
+
+CVSS 4.0 is not computed: its formula depends on large lookup tables. A 4.0 score is
+used only when a source (e.g. NVD) publishes it.
 """
 
 from __future__ import annotations
@@ -19,6 +24,13 @@ _REQUIRED = ("AV", "AC", "PR", "UI", "S", "C", "I", "A")
 
 
 class Severity(enum.Enum):
+    """Qualitative CVSS severity, as published by the standard.
+
+    This is the published severity of a score. The risk level of a finding is a
+    separate notion (see `vulnerwise.domain.risk.RiskLevel`), which also considers
+    CISA KEV.
+    """
+
     CRITICAL = "Critical"
     HIGH = "High"
     MEDIUM = "Medium"
@@ -27,7 +39,17 @@ class Severity(enum.Enum):
 
 
 def severity_from_score(score: float) -> Severity:
-    """Official CVSS v3/v4 qualitative bands."""
+    """Map a CVSS score to its official qualitative band.
+
+    The bands are the same in CVSS v3 and v4: 9.0-10.0 Critical, 7.0-8.9 High,
+    4.0-6.9 Medium, 0.1-3.9 Low, 0.0 None.
+
+    Args:
+        score: Base score between 0.0 and 10.0.
+
+    Returns:
+        The severity band that contains the score.
+    """
     if score >= 9.0:
         return Severity.CRITICAL
     if score >= 7.0:
@@ -40,7 +62,19 @@ def severity_from_score(score: float) -> Severity:
 
 
 def vector_version(vector: str) -> str | None:
-    """Return '3.0', '3.1', '4.0' etc. from the 'CVSS:x.y/' prefix."""
+    """Read the CVSS version from a vector's ``CVSS:x.y/`` prefix.
+
+    Args:
+        vector: A CVSS vector string.
+
+    Returns:
+        The version text (``"3.0"``, ``"3.1"``, ``"4.0"``...), or None when the
+        vector has no version prefix (CVSS v2 vectors have none).
+
+    Example:
+        >>> vector_version("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")
+        '3.1'
+    """
     head = vector.split("/", 1)[0]
     if head.startswith("CVSS:"):
         return head[5:] or None
@@ -48,6 +82,7 @@ def vector_version(vector: str) -> str | None:
 
 
 def _roundup_31(value: float) -> float:
+    """CVSS 3.1 Roundup: integer arithmetic that avoids floating-point drift."""
     int_input = round(value * 100_000)
     if int_input % 10_000 == 0:
         return int_input / 100_000
@@ -55,10 +90,12 @@ def _roundup_31(value: float) -> float:
 
 
 def _roundup_30(value: float) -> float:
+    """CVSS 3.0 Roundup: the smallest one-decimal number not below the value."""
     return math.ceil(value * 10) / 10
 
 
 def _parse_metrics(vector: str) -> dict[str, str] | None:
+    """Split a vector into its metrics; None if malformed or a base metric is missing."""
     parts = vector.split("/")
     metrics: dict[str, str] = {}
     for part in parts[1:]:
@@ -72,7 +109,23 @@ def _parse_metrics(vector: str) -> dict[str, str] | None:
 
 
 def base_score_v3(vector: str) -> float | None:
-    """Base score of a CVSS 3.0/3.1 vector. Return None if the vector is invalid."""
+    """Compute the base score of a CVSS 3.0 or 3.1 vector.
+
+    Temporal and environmental metrics in the vector are ignored: only the base
+    score is published by the sources and compared across them.
+
+    Args:
+        vector: A vector such as ``"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"``.
+
+    Returns:
+        The base score rounded as the vector's version specifies, or None when the
+        vector is not 3.0/3.1, misses a base metric, or has an unknown value. An
+        invalid vector never raises: the finding is then shown without a score.
+
+    Example:
+        >>> base_score_v3("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")
+        9.8
+    """
     version = vector_version(vector)
     if version not in ("3.0", "3.1"):
         return None

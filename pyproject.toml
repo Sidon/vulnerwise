@@ -40,8 +40,6 @@ ignore = ["D105", "D107"]
 "tests/**" = ["S101", "D"]
 "conftest.py" = ["D"]
 # Being documented in stages 7b-7d (docs/PLAN.md); remove each line as its stage lands.
-"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/domain/**" = ["D"]
-"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/ports/**" = ["D"]
 "plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/adapters/**" = ["D"]
 "plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/application/**" = ["D"]
 "plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/cli.py" = ["D"]
@@ -64,6 +62,8 @@ exclude = ["tests/fixtures/"]
 explicit_package_bases = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# The package is collected too, so the docstring examples run as doctests.
+testpaths = ["tests", "plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise"]
+addopts = ["--doctest-modules", "--ignore-glob=*/__main__.py", "--ignore=tests/fixtures"]
 pythonpath = ["plugins/vulnerwise/skills/vulnerwise/scripts", "tests"]
 cache_dir = ".cache/pytest"

@@ -38,7 +38,7 @@ CLAUDE_CONFIG_DIR=$(mktemp -d) sh -c 'claude plugin marketplace add "$PWD" && cl
 Every module, public class, function and method has a Google-style docstring. Ruff (`D` rules, google convention) checks that they exist and are well formed; the content is on you:
 
 - First line: what it does, in one sentence. Then why: the rule, invariant or evidence principle it protects.
-- `Args:`, `Returns:` and `Raises:` give meaning, units and edge cases (`None`, empty, failure), not a repeat of the type hints. Add `Example:` to parsers and pure rules when it helps.
+- `Args:`, `Returns:` and `Raises:` give meaning, units and edge cases (`None`, empty, failure), not a repeat of the type hints. Add `Example:` to parsers and pure rules when it helps; examples run as doctests in `uv run pytest`, so keep them exact.
 - Constructor arguments go in the class docstring, not in `__init__`.
 - A source adapter names its endpoint, its limits, its cache TTL and the `SourceState` it returns on failure.
 - A private helper gets a docstring when its logic is not obvious from the name.
