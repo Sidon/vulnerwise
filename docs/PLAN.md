@@ -1,6 +1,6 @@
 # vulnerwise: execution plan
 
-Status: active · Last updated: 2026-11-25 · Source: [PROPOSAL.md](PROPOSAL.md)
+Status: active · Last updated: 2026-11-26 · Source: [PROPOSAL.md](PROPOSAL.md)
 
 This file turns the roadmap in PROPOSAL.md into concrete, ordered work. PROPOSAL.md says *what* and *why*; this file says *how*, *in which order* and *how we know it is done*. When a stage finishes, tick it here and in PROPOSAL.md's roadmap table.
 
@@ -27,7 +27,13 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Tests | 209 pass (including 11 doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Making it public is stage 6 |
 
-Next: stage 8b (universal install), then stage 6 (public release). Stages 7 and 8 were added on 2026-11-26 and run **before** stage 6; 8c runs after it.
+Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
+
+1. **Stage 8b**: universal install for other agents (next).
+2. **Stage 6**: first public release (needs explicit approval).
+3. **Stage 8c**: native packages for Copilot, Cursor and Gemini/Antigravity.
+4. **Pending**: SonarLint complexity refactor, before v0.2 at the latest.
+5. **v0.2**: more ecosystems (npm, Cargo, Go, SBOM), then **v0.3**.
 
 ## v0.1: Python, publish-ready
 
@@ -143,7 +149,12 @@ The skill follows the open Agent Skills format, which Copilot, Codex, Cursor and
 Blocks to portability: `${CLAUDE_SKILL_DIR}` exists only in Claude Code (the standard uses paths relative to the skill folder), and `argument-hint` is not in the standard (other agents ignore it).
 
 - 8a ✅ Agent-neutral `SKILL.md`: commands use `<skill-dir>/scripts`, with a note that in Claude Code it is `${CLAUDE_SKILL_DIR}`; standard `license` and `compatibility` fields added; `argument-hint` removed, because the official `skills-ref` validator rejects any field outside its six (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`). `tests/test_skill_manifest.py` applies the same rules as the validator: allowed fields, name format and folder match, lengths, relative links, no Claude-only path in a command.
-- 8b Universal install: `npx skills add`, manual copy to `~/.agents/skills`; real test in Codex and Copilot; an "Other agents" section in both READMEs.
+- 8b Universal install, with no new manifest (the skill folder is enough):
+  1. Install instructions for agents other than Claude Code: `npx skills add Sidon/vulnerwise` (vercel-labs/skills) and a manual copy of `plugins/vulnerwise/skills/vulnerwise` to `~/.agents/skills/` (Codex, Copilot, Cursor) or to a project's `.agents/skills/`.
+  2. Real test in Codex and Copilot: copy the skill into `.agents/skills/` of a temporary copy of `examples/vulnerable-project` (never into the user's home), ask each agent whether the dependencies have CVEs, and check that it loads the skill, runs the CLI from the skill folder and answers from the report. `npx skills add` from GitHub only works once the repo is public; before that, test it with a local path if the tool accepts one, otherwise in stage 6.
+  3. An "Other agents" section in README.md and README.pt-BR.md, listing what was tested and what was not.
+
+  Done when: Codex and Copilot both produce an answer from the report on the example project, and both READMEs say how to install in other agents.
 - 8c (after stage 6) Native packages where the format can be verified with an installed CLI: Copilot plugin, Gemini/Antigravity extension, Cursor plugin. Installed locally on 2026-11-26: `codex`, `gemini`, `copilot`, `cursor`, `agy`/`antigravity`.
 
 ## Pending
