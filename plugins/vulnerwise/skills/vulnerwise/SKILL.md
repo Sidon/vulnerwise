@@ -1,7 +1,8 @@
 ---
 name: vulnerwise
 description: 'Audit known vulnerabilities (CVE, GHSA, PYSEC) in a Python project''s dependencies, including fixed versions, CVSS, CISA KEV, FIRST EPSS, and remediation commands for pip, poetry, and uv. Use when: "do my Python dependencies have CVEs?", audit requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, setup.py or pip freeze output, check whether a Python package is vulnerable, or find unsafe code patterns with Bandit.'
-argument-hint: 'Project or manifest path (optional: --freeze-file, --offline, --bandit)'
+license: MIT
+compatibility: 'Requires Python 3.11+ with the packaging library (uv recommended) and network access to OSV.dev, CISA KEV, NVD and FIRST EPSS; --offline uses the local cache only.'
 ---
 
 # Python dependency vulnerability audit
@@ -12,18 +13,20 @@ Answer whether project dependencies have known vulnerabilities, how risky they a
 
 ### 1. Define the target
 
-Use the argument path or, if omitted, the current project directory. The CLI discovers `requirements*.txt`, `pyproject.toml` (PEP 621, Poetry, uv), `poetry.lock`, `uv.lock`, `Pipfile.lock`, `setup.cfg`, and `setup.py` (read with `ast`, never executed).
+Use the path the user gives (a project directory or a manifest file) or, if none, the current project directory. The CLI discovers `requirements*.txt`, `pyproject.toml` (PEP 621, Poetry, uv), `poetry.lock`, `uv.lock`, `Pipfile.lock`, `setup.cfg`, and `setup.py` (read with `ast`, never executed).
 
 If the user pastes `pip freeze` output, save it to a temporary file and pass `--freeze-file <file>`. Versions from `pip freeze` take precedence over lock and declaration files.
 
 ### 2. Run the CLI
 
+The CLI lives in this skill's `scripts/` folder. Below, `<skill-dir>` is the folder that contains this `SKILL.md`; replace it with its absolute path. In Claude Code it is `${CLAUDE_SKILL_DIR}`.
+
 ```bash
-PYTHONPATH="${CLAUDE_SKILL_DIR}/scripts" uv run --no-project --python ">=3.11" --with "packaging>=23" \
+PYTHONPATH="<skill-dir>/scripts" uv run --no-project --python ">=3.11" --with "packaging>=23" \
   python -m vulnerwise audit <path> --format md --lang en -o <temporary-report>.md
 ```
 
-Without `uv`: `PYTHONPATH="${CLAUDE_SKILL_DIR}/scripts" python3 -m vulnerwise audit ...` (Python 3.11+ and `packaging` required).
+Without `uv`: `PYTHONPATH="<skill-dir>/scripts" python3 -m vulnerwise audit ...` (Python 3.11+ and `packaging` required).
 
 Use options according to the request:
 

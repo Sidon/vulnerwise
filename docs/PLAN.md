@@ -23,10 +23,11 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 4 (EPSS) | Done; see stage 4 below |
 | Stage 5 (hygiene) | Done, commit `f7ce0b4`; first CI run green on 3.11 and 3.13 |
 | Stage 7 (docstrings) | Done: every public definition documented, 11 doctests |
-| Tests | 192 pass |
+| Stage 8a (agent-neutral SKILL.md) | Done |
+| Tests | 209 pass (including 11 doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Making it public is stage 6 |
 
-Next: stages 8a-8b (portable skill), then stage 6 (public release). Stages 7 and 8 were added on 2026-11-26 and run **before** stage 6; 8c runs after it.
+Next: stage 8b (universal install), then stage 6 (public release). Stages 7 and 8 were added on 2026-11-26 and run **before** stage 6; 8c runs after it.
 
 ## v0.1: Python, publish-ready
 
@@ -141,9 +142,13 @@ The skill follows the open Agent Skills format, which Copilot, Codex, Cursor and
 
 Blocks to portability: `${CLAUDE_SKILL_DIR}` exists only in Claude Code (the standard uses paths relative to the skill folder), and `argument-hint` is not in the standard (other agents ignore it).
 
-- 8a Agent-neutral `SKILL.md`: commands relative to the skill folder, noting that in Claude Code it is `${CLAUDE_SKILL_DIR}`; add the standard `license` and `compatibility` fields; a test checks the frontmatter against the standard (name matches the folder, lengths).
+- 8a ✅ Agent-neutral `SKILL.md`: commands use `<skill-dir>/scripts`, with a note that in Claude Code it is `${CLAUDE_SKILL_DIR}`; standard `license` and `compatibility` fields added; `argument-hint` removed, because the official `skills-ref` validator rejects any field outside its six (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`). `tests/test_skill_manifest.py` applies the same rules as the validator: allowed fields, name format and folder match, lengths, relative links, no Claude-only path in a command.
 - 8b Universal install: `npx skills add`, manual copy to `~/.agents/skills`; real test in Codex and Copilot; an "Other agents" section in both READMEs.
 - 8c (after stage 6) Native packages where the format can be verified with an installed CLI: Copilot plugin, Gemini/Antigravity extension, Cursor plugin. Installed locally on 2026-11-26: `codex`, `gemini`, `copilot`, `cursor`, `agy`/`antigravity`.
+
+## Pending
+
+- **Refactor for SonarLint cognitive complexity** (noted 2026-11-26, at the user's request). SonarLint flags `venv_import_names` and `ImportScanner.scan` in `adapters/infra/usage.py` above the limit of 15. Split them into smaller helpers (e.g. reading `top_level.txt` vs `RECORD`; matching one file's imports) in a commit of its own, with no behaviour change: the test suite stays unchanged and green. Check the other modules SonarLint reports at the same time. Not tied to a stage; do it before v0.2 at the latest.
 
 ## v0.2: more ecosystems (outline)
 
