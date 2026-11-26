@@ -1,8 +1,14 @@
 """Combine the manifests read into one list of effective dependencies.
 
-Each directory is a unit (subprojects of a monorepo do not mix). Within a unit:
-environment (pip freeze) > lock > declared. The declared file provides the
-direct-dependency flag and the group.
+Each directory is a unit, so the subprojects of a monorepo do not mix: a service
+pinning jinja2 3.1 does not hide the root pinning 2.10. Within a unit, the most
+concrete evidence of the installed version wins:
+
+    environment (``pip freeze``) > lock file > declaration
+
+The declaration still contributes what the others lack: whether a dependency is
+direct, its group (dev, optional) and its extras. A declared dependency missing
+from the lock is kept from its declaration, with a warning, rather than dropped.
 """
 
 from __future__ import annotations
@@ -17,6 +23,23 @@ from vulnerwise.ports.manifest_reader import ManifestKind, ManifestResult
 
 
 def unit_of(source: str) -> str:
+    """Return the unit (directory) a manifest belongs to.
+
+    A ``requirements/`` directory belongs to its parent, so ``requirements/dev.txt``
+    and a ``uv.lock`` next to it share a unit.
+
+    Args:
+        source: Manifest path relative to the project root.
+
+    Returns:
+        The unit's directory in POSIX form (``"."`` for the root).
+
+    Example:
+        >>> unit_of("service/requirements/dev.txt")
+        'service'
+        >>> unit_of("requirements.txt")
+        '.'
+    """
     parent = PurePosixPath(source).parent
     if parent.name == "requirements":
         parent = parent.parent
@@ -24,6 +47,7 @@ def unit_of(source: str) -> str:
 
 
 def _dedupe(packages: Sequence[Package]) -> list[Package]:
+    """Drop repeats of the same name and specifier, keeping the first (its evidence)."""
     seen: set[tuple[str, str]] = set()
     out: list[Package] = []
     for p in packages:
@@ -35,12 +59,13 @@ def _dedupe(packages: Sequence[Package]) -> list[Package]:
 
 
 def _pick_declared(entries: list[Package]) -> list[Package]:
-    """If the name has pinned versions, drop the (less specific) ranges."""
+    """Choose among several declarations of one name: pinned ones beat ranges."""
     pinned = [p for p in entries if p.version.pin is PinKind.PINNED]
     return _dedupe(pinned or entries)
 
 
 def _resolve_unit(results: list[ManifestResult], warnings: list[str]) -> list[Package]:
+    """Resolve the manifests of one directory, appending warnings to `warnings`."""
     by_kind: dict[ManifestKind, list[ManifestResult]] = defaultdict(list)
     for r in results:
         by_kind[r.kind].append(r)
@@ -80,6 +105,15 @@ def _resolve_unit(results: list[ManifestResult], warnings: list[str]) -> list[Pa
 
 
 def resolve(manifests: Sequence[ManifestResult]) -> tuple[list[Package], list[str]]:
+    """Resolve every manifest into the dependencies to audit.
+
+    Args:
+        manifests: Everything the readers found, in any order.
+
+    Returns:
+        The effective packages, unit by unit in sorted order, and the warnings
+        raised while resolving (precedence conflicts, outdated locks).
+    """
     units: dict[str, list[ManifestResult]] = defaultdict(list)
     for m in manifests:
         units[unit_of(m.source)].append(m)

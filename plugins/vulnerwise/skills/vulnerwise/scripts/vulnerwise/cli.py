@@ -1,12 +1,15 @@
-"""CLI: `python -m vulnerwise audit <path> --format md|json`.
+"""Command-line interface: ``python -m vulnerwise audit <path> [options]``.
 
-This is the composition root: it assembles adapters and invokes the use case.
+This is the only composition root: it builds the concrete adapters (HTTP, cache,
+sources, readers, writers) from the options and hands them to the use case.
 
 Exit codes:
-  0  no confirmed vulnerability and complete analysis
-  1  affected dependency found
-  2  usage or execution error (missing path, no manifest)
-  3  no confirmed finding, but analysis is incomplete (indeterminate or degraded)
+
+* 0: no confirmed vulnerability, and the analysis is complete;
+* 1: at least one affected dependency;
+* 2: usage error (path not found, no manifest, unreadable ``--freeze-file``);
+* 3: nothing confirmed, but the analysis is incomplete (indeterminate versions or
+  a degraded source). In CI this means "not proven clean", not success.
 """
 
 from __future__ import annotations
@@ -43,6 +46,18 @@ AuditFactory = Callable[[argparse.Namespace], AuditProject]
 
 
 def build_audit(args: argparse.Namespace) -> AuditProject:
+    """Build the use case with real adapters, as the options say.
+
+    OSV.dev and CISA KEV are always used. pip-audit, NVD, EPSS and the import scan
+    are on unless disabled (``--no-*``); Bandit only with ``--bandit``. With
+    ``--offline`` the transport refuses every request and only the cache is used.
+
+    Args:
+        args: Parsed ``audit`` options.
+
+    Returns:
+        The configured use case.
+    """
     cache = JsonFileCache(Path(args.cache_dir) if args.cache_dir else default_cache_dir())
     fetcher = CachedFetcher(cache, offline=args.offline)
     transport: Transport = OfflineTransport() if args.offline else UrllibTransport()
@@ -64,6 +79,15 @@ def build_audit(args: argparse.Namespace) -> AuditProject:
 
 
 def exit_code(report: AuditReport) -> int:
+    """Map a report to the process exit code (see the module docstring).
+
+    Args:
+        report: The audit result.
+
+    Returns:
+        1 when anything is affected; 0 only for a complete analysis with nothing
+        confirmed; otherwise 3.
+    """
     if any(f.status is Status.AFFECTED for f in report.findings):
         return EXIT_AFFECTED
     if report.overall is RiskLevel.NONE:
@@ -72,6 +96,7 @@ def exit_code(report: AuditReport) -> int:
 
 
 def _read_manifests(root: Path) -> tuple[list[ManifestResult], list[str]]:
+    """Discover and read the manifests; unreadable files become warnings."""
     base = root if root.is_dir() else root.parent
     results: list[ManifestResult] = []
     warnings: list[str] = []
@@ -84,6 +109,7 @@ def _read_manifests(root: Path) -> tuple[list[ManifestResult], list[str]]:
 
 
 def _read_freeze(spec: str) -> ManifestResult:
+    """Read ``pip freeze`` output from a file, or from stdin when `spec` is ``-``."""
     if spec == "-":
         return read_pip_freeze(sys.stdin.read(), "pip freeze (stdin)")
     path = Path(spec)
@@ -91,6 +117,7 @@ def _read_freeze(spec: str) -> ManifestResult:
 
 
 def _parser() -> argparse.ArgumentParser:
+    """Build the argument parser (``audit`` subcommand and its options)."""
     parser = argparse.ArgumentParser(
         prog="vulnerwise",
         description="Audit known vulnerabilities in a Python project's dependencies.",
@@ -123,6 +150,18 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None, audit_factory: AuditFactory = build_audit) -> int:
+    """Run the CLI.
+
+    The report goes to stdout, or to ``-o FILE``; errors go to stderr.
+
+    Args:
+        argv: Arguments without the program name; None reads ``sys.argv``.
+        audit_factory: Builds the use case from the options. Tests pass a factory
+            with fake or recorded sources.
+
+    Returns:
+        The exit code (0, 1, 2 or 3).
+    """
     args = _parser().parse_args(argv)
     root = Path(args.path).resolve()
     if not root.exists():

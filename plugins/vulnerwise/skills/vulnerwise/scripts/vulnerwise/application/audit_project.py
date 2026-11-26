@@ -1,4 +1,19 @@
-""" "Audit project" use case: connects manifests, sources, enrichment and the domain."""
+"""The "audit project" use case: from manifests to an `AuditReport`.
+
+Steps, in order:
+
+1. resolve the manifests into effective dependencies;
+2. query every advisory source and merge the records by alias;
+3. evaluate each dependency against each advisory of its package;
+4. enrich the relevant findings: NVD for missing CVSS, CISA KEV, FIRST EPSS,
+   probable usage;
+5. split pinned findings from those of floating or unknown versions;
+6. optionally run the code analyser (Bandit).
+
+Every source's status is collected along the way, so the report can cite it and
+decide whether the result is degraded. A source that raises is recorded as
+UNAVAILABLE instead of stopping the audit.
+"""
 
 from __future__ import annotations
 
@@ -37,10 +52,26 @@ _USABLE = {SourceState.OK, SourceState.CACHED, SourceState.STALE, SourceState.PA
 
 
 def _now() -> datetime:
+    """Current time in UTC (replaced by a fixed clock in tests)."""
     return datetime.now(UTC)
 
 
 class AuditProject:
+    """Runs an audit with the sources and enrichers it is given.
+
+    Every collaborator is a port, so tests pass fakes and the CLI passes real
+    adapters. Optional ones may be None to skip that step.
+
+    Args:
+        sources: Advisory sources, queried in order (OSV.dev, then pip-audit).
+        kev: Exploitation catalog (CISA KEV). Without it, KEV stays "not queried".
+        epss: Exploitation prediction (FIRST EPSS).
+        severity: CVSS provider for findings without a score (NVD).
+        usage: Import scanner for probable usage.
+        code: Static analyser of the project code (Bandit).
+        clock: Source of the report time.
+    """
+
     def __init__(
         self,
         sources: Sequence[VulnerabilitySource],
@@ -63,6 +94,17 @@ class AuditProject:
     def run(
         self, project: str, manifests: Sequence[ManifestResult], warnings: Sequence[str] = ()
     ) -> AuditReport:
+        """Audit a project.
+
+        Args:
+            project: Name shown in the report title.
+            manifests: Manifests read from the project (and ``pip freeze``, if any).
+            warnings: Warnings raised before this step, e.g. unreadable files.
+
+        Returns:
+            The report: sorted findings, grouped unresolved dependencies, source
+            states, warnings and code issues.
+        """
         all_warnings = list(warnings)
         for m in manifests:
             all_warnings.extend(m.warnings)
@@ -102,6 +144,10 @@ class AuditProject:
     def _query_sources(
         self, packages: Sequence[Package], statuses: list[SourceStatus]
     ) -> dict[str, list[Vulnerability]]:
+        """Query every source and merge the records by alias, grouped by package.
+
+        Pinned packages are queried at their version; others for every advisory.
+        """
         queries = sorted(
             {
                 Query(p.name, p.version.exact if p.version.pin is PinKind.PINNED else None)
@@ -129,6 +175,7 @@ class AuditProject:
     def _evaluate(
         packages: Sequence[Package], vulns: dict[str, list[Vulnerability]]
     ) -> list[Finding]:
+        """Evaluate every package against every advisory of its name."""
         return [evaluate(p, v) for p in packages for v in vulns.get(p.name, [])]
 
     # -- enrichment ------------------------------------------------------------
@@ -161,6 +208,7 @@ class AuditProject:
         return out
 
     def _enrich_kev(self, findings: list[Finding], statuses: list[SourceStatus]) -> list[Finding]:
+        """Mark KEV presence; if KEV is unusable, findings keep "not queried"."""
         if self._kev is None:
             return findings
         cves = {
@@ -208,6 +256,7 @@ class AuditProject:
         return out
 
     def _enrich_usage(self, findings: list[Finding], statuses: list[SourceStatus]) -> list[Finding]:
+        """Attach probable usage to findings of packages the scan could check."""
         if self._usage is None:
             return findings
         names = {f.package.name for f in findings if f.status is not Status.NOT_AFFECTED}
@@ -231,8 +280,13 @@ class AuditProject:
     def _split(
         findings: list[Finding],
     ) -> tuple[list[Finding], list[UnresolvedPackage], int]:
-        """Split findings for pinned versions (main table) from those for
-        floating/unknown versions, which are grouped per dependency."""
+        """Separate pinned findings from those of floating or unknown versions.
+
+        Returns:
+            The pinned findings (affected or indeterminate) for the main table; the
+            other findings grouped per dependency, sorted by highest CVSS, then KEV
+            count, then name; and the count of not-affected evaluations.
+        """
         main: list[Finding] = []
         grouped: dict[Package, list[Finding]] = defaultdict(list)
         not_affected = 0
