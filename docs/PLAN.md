@@ -15,13 +15,13 @@ Working rules (from CLAUDE.md and how the project has run so far):
 
 | Item | State |
 |---|---|
-| Stage 1 (import, rename, layout, MIT) | Done, commit `928ed15` |
-| Proposal and CLAUDE.md | Done, commit `5b3d612` |
-| Stage 2 (English default) | Done, commits `f13a6b3` (2a), `379c8b6` (2b), `de20ce7` (2c), `58ed7a4` (2d) |
-| Execution plan | Commit `db47b6d` |
+| Stage 1 (import, rename, layout, MIT) | Done, commit `0e21a3d` |
+| Proposal and CLAUDE.md | Done, commit `af6d438` |
+| Stage 2 (English default) | Done, commits `0fe2073` (2a), `06aafcd` (2b), `9f9d21b` (2c), `bec1c21` (2d) |
+| Execution plan | Commit `44900f8` |
 | Stage 3 (README) | Done; see stage 3 below for the commits |
 | Stage 4 (EPSS) | Done; see stage 4 below |
-| Stage 5 (hygiene) | Done, commit `f7ce0b4`; first CI run green on 3.11 and 3.13 |
+| Stage 5 (hygiene) | Done, commit `85be9a4`; first CI run green on 3.11 and 3.13 |
 | Stage 7 (docstrings) | Done: every public definition documented, 11 doctests |
 | Stage 8a (agent-neutral SKILL.md) | Done |
 | Tests | 209 pass (including 11 doctests) |

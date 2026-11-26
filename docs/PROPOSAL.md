@@ -132,8 +132,8 @@ Each stage is small, reviewed and committed on its own.
 
 | Stage | Content | Done when |
 |---|---|---|
-| 1 ✅ | Import from pyvulner, rename, new layout, MIT | 172 tests pass, ruff and mypy are clean, the plugin validates, an isolated install works (commit `928ed15`) |
-| 2 ✅ | English by default: SKILL.md (the agent replies in the user's language), reference/, CLI help, warnings; report `--lang en\|pt-BR` | No Portuguese in default output; pt-BR report still covered by tests (commits `f13a6b3`..`58ed7a4`) |
+| 1 ✅ | Import from pyvulner, rename, new layout, MIT | 172 tests pass, ruff and mypy are clean, the plugin validates, an isolated install works (commit `0e21a3d`) |
+| 2 ✅ | English by default: SKILL.md (the agent replies in the user's language), reference/, CLI help, warnings; report `--lang en\|pt-BR` | No Portuguese in default output; pt-BR report still covered by tests (commits `0fe2073`..`bec1c21`) |
 | 3 ✅ | README.md in English, README.pt-BR.md | Install, usage, exit codes and limitations documented in both languages |
 | 4 ✅ | EPSS enrichment ([FIRST API](https://api.first.org/epss/), free, no key) | EPSS score and percentile per CVE, with date; cached; offline-safe; recorded-response tests |
 | 5 ✅ | Repository hygiene: GitHub Actions CI (ruff, mypy, pytest), SECURITY.md, CHANGELOG, attribution for recorded OSV/GHSA test data | CI green on a push; licenses of test data verified |
