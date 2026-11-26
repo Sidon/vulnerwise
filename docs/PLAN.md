@@ -21,11 +21,12 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Execution plan | Commit `db47b6d` |
 | Stage 3 (README) | Done; see stage 3 below for the commits |
 | Stage 4 (EPSS) | Done; see stage 4 below |
-| Stage 5 (hygiene) | Done locally; CI runs on the next push |
+| Stage 5 (hygiene) | Done, commit `f7ce0b4`; first CI run green on 3.11 and 3.13 |
+| Stage 7 (docstrings) | 7a done (guideline and ruff `D` rules) |
 | Tests | 192 pass |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Making it public is stage 6 |
 
-Next: push stage 5 and confirm CI is green, then stage 6 (public release).
+Next: stages 7b-7d (docstrings), then 8a-8b (portable skill), then stage 6 (public release). Stages 7 and 8 were added on 2026-11-26 and run **before** stage 6; 8c runs after it.
 
 ## v0.1: Python, publish-ready
 
@@ -114,6 +115,35 @@ Only after explicit approval, since it is outward-facing:
 5. Check that the README install commands (`Sidon/vulnerwise`, both `/plugin` and `claude plugin` forms) work as written, in both READMEs.
 
 Done when: step 4 works from a fresh `CLAUDE_CONFIG_DIR`.
+
+### Stage 7: rich docstrings (before stage 6)
+
+Decided 2026-11-26: Google style, enforced by ruff (`D` rules, google convention; `D105` and `D107` ignored because constructor arguments go in the class docstring). At the start, 133 of 180 public definitions had no docstring and 36 had one line.
+
+- 7a ✅ Guideline in CLAUDE.md, ruff `D` enabled. Package directories not yet documented are listed in `per-file-ignores`; each stage removes its lines.
+- 7b `domain/` and `ports/`.
+- 7c `adapters/`.
+- 7d `application/`, `cli.py`, package `__init__`/`__main__`. No `D` ignores left for the package.
+
+No behaviour change: every stage keeps the test suite unchanged and green.
+
+### Stage 8: install in other agents
+
+The skill follows the open Agent Skills format, which Copilot, Codex, Cursor and Gemini/Antigravity also read. Research on 2026-11-26 (official docs):
+
+| Agent | Reads `SKILL.md` | Install from GitHub | Looks in |
+|---|---|---|---|
+| GitHub Copilot (CLI, VS Code) | yes | `copilot plugin install` with its own `plugin.json` | `.github/skills`, `.claude/skills`, `.agents/skills`, `~/.copilot/skills`, `~/.agents/skills` |
+| OpenAI Codex | yes | no command found for an arbitrary repo | `~/.agents/skills`, `<repo>/.agents/skills` |
+| Cursor | yes | plugin with `.cursor-plugin/marketplace.json` | `.cursor/skills`, `.agents/skills`, plus the Claude and Codex dirs |
+| Gemini CLI / Antigravity | yes, inside an extension | `gemini extensions install <url>` with `gemini-extension.json` | `~/.gemini/extensions/<name>/skills/` |
+| Many (vercel-labs/skills) | — | `npx skills add Sidon/vulnerwise` | per agent |
+
+Blocks to portability: `${CLAUDE_SKILL_DIR}` exists only in Claude Code (the standard uses paths relative to the skill folder), and `argument-hint` is not in the standard (other agents ignore it).
+
+- 8a Agent-neutral `SKILL.md`: commands relative to the skill folder, noting that in Claude Code it is `${CLAUDE_SKILL_DIR}`; add the standard `license` and `compatibility` fields; a test checks the frontmatter against the standard (name matches the folder, lengths).
+- 8b Universal install: `npx skills add`, manual copy to `~/.agents/skills`; real test in Codex and Copilot; an "Other agents" section in both READMEs.
+- 8c (after stage 6) Native packages where the format can be verified with an installed CLI: Copilot plugin, Gemini/Antigravity extension, Cursor plugin. Installed locally on 2026-11-26: `codex`, `gemini`, `copilot`, `cursor`, `agy`/`antigravity`.
 
 ## v0.2: more ecosystems (outline)
 

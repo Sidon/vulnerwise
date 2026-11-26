@@ -32,10 +32,24 @@ src = ["plugins/vulnerwise/skills/vulnerwise/scripts", "tests"]
 extend-exclude = ["tests/fixtures", "examples"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "D"]
+# Magic methods need no docstring; constructor arguments go in the class docstring.
+ignore = ["D105", "D107"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "D"]
+"conftest.py" = ["D"]
+# Being documented in stages 7b-7d (docs/PLAN.md); remove each line as its stage lands.
+"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/domain/**" = ["D"]
+"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/ports/**" = ["D"]
+"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/adapters/**" = ["D"]
+"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/application/**" = ["D"]
+"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/cli.py" = ["D"]
+"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/__init__.py" = ["D"]
+"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/__main__.py" = ["D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.isort]
 known-first-party = ["vulnerwise"]
