@@ -24,13 +24,14 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 5 (hygiene) | Done, commit `85be9a4`; first CI run green on 3.11 and 3.13 |
 | Stage 7 (docstrings) | Done: every public definition documented, 11 doctests |
 | Stage 8a (agent-neutral SKILL.md) | Done |
+| Stage 8b (universal install) | Done: tested in Codex CLI and Copilot CLI |
 | Tests | 209 pass (including 11 doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Making it public is stage 6 |
 
 Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
 
-1. **Stage 8b**: universal install for other agents (next).
-2. **Stage 6**: first public release (needs explicit approval).
+1. ~~Stage 8b~~ ✅ universal install for other agents.
+2. **Stage 6**: first public release (next; needs explicit approval).
 3. **Stage 8c**: native packages for Copilot, Cursor and Gemini/Antigravity.
 4. **Pending**: SonarLint complexity refactor, before v0.2 at the latest.
 5. **v0.2**: more ecosystems (npm, Cargo, Go, SBOM), then **v0.3**.
@@ -120,6 +121,7 @@ Only after explicit approval, since it is outward-facing:
 3. Tag `v0.1.0`, create the release with the CHANGELOG entry.
 4. In a clean config, install from GitHub (not from the local path) and run an audit on `examples/vulnerable-project`.
 5. Check that the README install commands (`Sidon/vulnerwise`, both `/plugin` and `claude plugin` forms) work as written, in both READMEs.
+6. Check `npx skills add Sidon/vulnerwise` with the GitHub shorthand (stage 8b could only test the SSH URL while the repo was private).
 
 Done when: step 4 works from a fresh `CLAUDE_CONFIG_DIR`.
 
@@ -149,12 +151,14 @@ The skill follows the open Agent Skills format, which Copilot, Codex, Cursor and
 Blocks to portability: `${CLAUDE_SKILL_DIR}` exists only in Claude Code (the standard uses paths relative to the skill folder), and `argument-hint` is not in the standard (other agents ignore it).
 
 - 8a ✅ Agent-neutral `SKILL.md`: commands use `<skill-dir>/scripts`, with a note that in Claude Code it is `${CLAUDE_SKILL_DIR}`; standard `license` and `compatibility` fields added; `argument-hint` removed, because the official `skills-ref` validator rejects any field outside its six (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`). `tests/test_skill_manifest.py` applies the same rules as the validator: allowed fields, name format and folder match, lengths, relative links, no Claude-only path in a command.
-- 8b Universal install, with no new manifest (the skill folder is enough):
+- 8b ✅ Universal install, with no new manifest (the skill folder is enough):
   1. Install instructions for agents other than Claude Code: `npx skills add Sidon/vulnerwise` (vercel-labs/skills) and a manual copy of `plugins/vulnerwise/skills/vulnerwise` to `~/.agents/skills/` (Codex, Copilot, Cursor) or to a project's `.agents/skills/`.
   2. Real test in Codex and Copilot: copy the skill into `.agents/skills/` of a temporary copy of `examples/vulnerable-project` (never into the user's home), ask each agent whether the dependencies have CVEs, and check that it loads the skill, runs the CLI from the skill folder and answers from the report. `npx skills add` from GitHub only works once the repo is public; before that, test it with a local path if the tool accepts one, otherwise in stage 6.
   3. An "Other agents" section in README.md and README.pt-BR.md, listing what was tested and what was not.
 
   Done when: Codex and Copilot both produce an answer from the report on the example project, and both READMEs say how to install in other agents.
+
+  Result (2026-11-26): `npx skills add git@github.com:Sidon/vulnerwise.git -s vulnerwise -a codex github-copilot --copy -y` worked with the private repo over SSH and installed into `.agents/skills/vulnerwise` (shared by both agents). Codex CLI (`codex exec`, model `gpt-5.6-terra`, workspace-write sandbox with network) and Copilot CLI (`copilot -p --allow-all-tools`) each loaded the skill, replaced `<skill-dir>` with the absolute path, ran the CLI through `uv` and answered from the report: Critical, 166 findings, Pillow CVE-2023-4863 in KEV with EPSS p99, sources dated, NVD partial. Codex first tried `python3` without `packaging` and fell back to `uv` as `SKILL.md` says. "Other agents" section added to both READMEs.
 - 8c (after stage 6) Native packages where the format can be verified with an installed CLI: Copilot plugin, Gemini/Antigravity extension, Cursor plugin. Installed locally on 2026-11-26: `codex`, `gemini`, `copilot`, `cursor`, `agy`/`antigravity`.
 
 ## Pending

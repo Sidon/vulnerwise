@@ -8,7 +8,7 @@ First release. Python projects only.
 
 ### Added
 
-- `vulnerwise audit` CLI and the `vulnerwise` skill. `SKILL.md` follows the open Agent Skills format, so agents other than Claude Code can load it.
+- `vulnerwise audit` CLI and the `vulnerwise` skill. `SKILL.md` follows the open Agent Skills format, so agents other than Claude Code can load it. Tested with OpenAI Codex CLI and GitHub Copilot CLI; install with `npx skills add Sidon/vulnerwise` or by copying the skill folder.
 - Manifests: `requirements*.txt` (with `-r` includes), `pyproject.toml` (PEP 621, PEP 735 groups, Poetry, uv), `poetry.lock`, `uv.lock`, `Pipfile.lock`, `setup.cfg`, `setup.py` (read statically) and `pip freeze` output.
 - Sources: OSV.dev and CISA KEV (required), NVD for missing CVSS scores, FIRST EPSS for predicted exploitation, and pip-audit when installed (optional).
 - Three finding statuses (affected, not affected, indeterminate). Floating or unknown versions are never reported as safe.

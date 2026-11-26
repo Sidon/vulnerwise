@@ -16,7 +16,7 @@ Estado: v0.1, só Python. npm, Cargo, Go e SBOMs CycloneDX estão no [roadmap](d
 
 ## Instalação
 
-Requisitos: [Claude Code](https://claude.com/claude-code) e [uv](https://docs.astral.sh/uv/) (ou Python 3.11+ com `packaging`). Não precisa de conta nem de chave de API.
+Requisitos: [Claude Code](https://claude.com/claude-code) (ou outro agente, veja [Outros agentes](#outros-agentes)) e [uv](https://docs.astral.sh/uv/) (ou Python 3.11+ com `packaging`). Não precisa de conta nem de chave de API.
 
 No Claude Code:
 
@@ -47,6 +47,26 @@ Peça com as suas palavras, em qualquer idioma. Por exemplo:
 O Claude roda a CLI, lê o relatório inteiro e responde com o resumo de risco, os achados mais graves, as dependências indeterminadas, os comandos de atualização para o seu gerenciador de pacotes e as fontes com suas datas. Ele propõe as atualizações, mas só as aplica se você confirmar.
 
 Para receber o relatório Markdown em português, peça explicitamente; a CLI usa `--lang pt-BR`. Os rótulos ficam em português, mas os motivos da avaliação e os avisos continuam em inglês.
+
+## Outros agentes
+
+A skill segue o formato aberto [Agent Skills](https://agentskills.io), então outros agentes que leem `SKILL.md`, além do Claude Code, também podem usá-la. Instale com o [`skills`](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add Sidon/vulnerwise                            # neste projeto, para os agentes detectados
+npx skills add Sidon/vulnerwise -g                         # no seu usuário, para todos os projetos
+npx skills add Sidon/vulnerwise -a codex github-copilot    # só nos agentes escolhidos
+```
+
+Ou copie à mão a pasta `plugins/vulnerwise/skills/vulnerwise`, com as subpastas `scripts/` e `reference/`, para `.agents/skills/vulnerwise` de um projeto ou para `~/.agents/skills/vulnerwise`, que vale para todos os projetos.
+
+Depois, peça como pediria no Claude Code. O agente precisa de permissão para rodar comandos no terminal e de acesso à rede para consultar as fontes (ou use `--offline` com o cache já preenchido).
+
+| Agente | Situação |
+|---|---|
+| OpenAI Codex CLI | Testado em 26/11/2026: carrega a skill, roda a CLI e responde a partir do relatório |
+| GitHub Copilot CLI | Testado em 26/11/2026: idem |
+| Cursor, Gemini CLI, Antigravity | Ainda não testados. Leem o mesmo formato; pacotes nativos estão planejados |
 
 ## Uso direto da CLI
 

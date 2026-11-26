@@ -16,7 +16,7 @@ Status: v0.1, Python only. npm, Cargo, Go and CycloneDX SBOMs are on the [roadma
 
 ## Install
 
-Requirements: [Claude Code](https://claude.com/claude-code) and [uv](https://docs.astral.sh/uv/) (or Python 3.11+ with `packaging`). No account or API key is needed.
+Requirements: [Claude Code](https://claude.com/claude-code) (or another agent, see [Other agents](#other-agents)) and [uv](https://docs.astral.sh/uv/) (or Python 3.11+ with `packaging`). No account or API key is needed.
 
 In Claude Code:
 
@@ -45,6 +45,26 @@ Ask in your own words, in any language. For example:
 - "Also look for unsafe code patterns with Bandit."
 
 Claude runs the CLI, reads the full report, and replies with the risk summary, the most severe findings, the indeterminate dependencies, the upgrade commands for your package manager, and the sources with their dates. It proposes upgrades but only applies them if you confirm.
+
+## Other agents
+
+The skill follows the open [Agent Skills](https://agentskills.io) format, so agents other than Claude Code that read `SKILL.md` can use it too. Install it with [`skills`](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add Sidon/vulnerwise                            # this project, for the agents it detects
+npx skills add Sidon/vulnerwise -g                         # your user, for every project
+npx skills add Sidon/vulnerwise -a codex github-copilot    # chosen agents only
+```
+
+Or copy the folder `plugins/vulnerwise/skills/vulnerwise` by hand, keeping its `scripts/` and `reference/` subfolders, to `.agents/skills/vulnerwise` in a project or to `~/.agents/skills/vulnerwise` for every project.
+
+Then ask as you would in Claude Code. The agent needs permission to run shell commands and network access to the sources (or use `--offline` with a warm cache).
+
+| Agent | State |
+|---|---|
+| OpenAI Codex CLI | Tested 2026-11-26: loads the skill, runs the CLI, answers from the report |
+| GitHub Copilot CLI | Tested 2026-11-26: same |
+| Cursor, Gemini CLI, Antigravity | Not tested yet. They read the same format; native packages are planned |
 
 ## Use the CLI directly
 
