@@ -1,4 +1,11 @@
-"""requirements*.txt and `pip freeze` output (same format)."""
+"""Readers for ``requirements*.txt`` files and ``pip freeze`` output (same format).
+
+Supported: PEP 508 lines, backslash line continuations, comments, ``--hash`` options,
+``-r``/``--requirement`` includes (followed recursively, once per file), and
+``-e``/``--editable`` with ``#egg=name`` (version unknown). Constraint files
+(``-c``) are reported but not audited, since they install nothing. Global options
+(``--index-url`` and the like) are ignored.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +24,10 @@ _EGG = re.compile(r"#egg=([A-Za-z0-9][A-Za-z0-9._-]*)")
 
 
 def _logical_lines(text: str) -> Iterator[tuple[int, str]]:
-    """Join '\\' continuations and strip comments; return (first line, text)."""
+    """Yield ``(first line number, text)`` for each logical line.
+
+    Backslash continuations are joined, comments removed, and empty lines skipped.
+    """
     buffer: list[str] = []
     start = 0
     for n, raw in enumerate(text.splitlines(), start=1):
@@ -35,7 +45,14 @@ def _logical_lines(text: str) -> Iterator[tuple[int, str]]:
 
 
 def _option(line: str, short: str, long: str) -> str | None:
-    """Value of `-r file`, `-rfile`, `--requirement file` or `--requirement=file`."""
+    """Read an option's value in any spelling.
+
+    Accepts ``-r f``, ``-rf``, ``--requirement f`` and ``--requirement=f``.
+
+    Returns:
+        The value; ``""`` when the option has no value; None when the line is not
+        this option.
+    """
     for flag in (long, short):
         if line == flag:
             return ""
@@ -55,6 +72,20 @@ def parse_requirements(
     root: Path | None = None,
     _seen: set[Path] | None = None,
 ) -> ManifestResult:
+    """Parse requirements text, following ``-r`` includes.
+
+    Args:
+        text: File content.
+        source: Path used as evidence.
+        kind: DECLARED for a requirements file, ENVIRONMENT for ``pip freeze``.
+        base_dir: Directory that ``-r`` paths are relative to; without it includes
+            are reported as not resolved.
+        root: Project root, to record included files relative to it.
+        _seen: Files already read, so include cycles stop (internal).
+
+    Returns:
+        Packages from this file and its includes, and every warning.
+    """
     result = ManifestResult(source=source, kind=kind)
     seen = _seen if _seen is not None else set()
 
@@ -101,6 +132,7 @@ def _include(
     seen: set[Path],
     result: ManifestResult,
 ) -> None:
+    """Read one ``-r`` include into `result`; missing files become warnings."""
     if base_dir is None or not target:
         result.warnings.append(f"{where}: -r include not resolved")
         return
@@ -124,15 +156,19 @@ def _include(
 
 
 class RequirementsReader:
+    """Reads ``requirements*.txt`` and any ``.txt`` inside a ``requirements/`` directory."""
+
     name = "requirements"
     kind = ManifestKind.DECLARED
 
     def can_read(self, path: Path) -> bool:
+        """True for ``requirements*.txt`` or ``requirements/*.txt``."""
         if _NAME.match(path.name):
             return True
         return path.suffix == ".txt" and path.parent.name == "requirements"
 
     def read(self, path: Path, root: Path) -> ManifestResult:
+        """Read the file and its includes; see `ManifestReader.read`."""
         resolved = path.resolve()
         return parse_requirements(
             path.read_text(encoding="utf-8", errors="replace"),
@@ -144,7 +180,19 @@ class RequirementsReader:
 
 
 def read_pip_freeze(text: str, source: str = "pip freeze") -> ManifestResult:
-    """`pip freeze` output: installed versions, transitive ones included."""
+    """Read ``pip freeze`` output: every installed version, transitive ones included.
+
+    Its versions take precedence over lock files and declarations in the same
+    directory. All packages are marked transitive; a declaration marks the direct
+    ones when both are present.
+
+    Args:
+        text: The output of ``pip freeze``.
+        source: Label used as evidence, e.g. ``"pip freeze (stdin)"``.
+
+    Returns:
+        An ENVIRONMENT manifest.
+    """
     result = parse_requirements(text, source, kind=ManifestKind.ENVIRONMENT)
     for i, pkg in enumerate(result.packages):
         result.packages[i] = Package(

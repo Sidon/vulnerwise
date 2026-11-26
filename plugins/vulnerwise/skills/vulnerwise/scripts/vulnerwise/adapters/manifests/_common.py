@@ -1,4 +1,4 @@
-"""Helpers shared by the manifest readers."""
+"""Helpers shared by the manifest readers: relative paths, evidence lines, PEP 508."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from vulnerwise.domain.package import Package, PinKind, Version
 
 
 def rel(path: Path, root: Path) -> str:
+    """Path relative to the project root, in POSIX form; absolute when outside it."""
     try:
         return path.resolve().relative_to(root.resolve()).as_posix()
     except ValueError:
@@ -18,13 +19,31 @@ def rel(path: Path, root: Path) -> str:
 
 
 def _name_pattern(name: str) -> str:
+    """Regex that matches a package name in any PEP 503-equivalent spelling."""
     # PEP 503: '-', '_' and '.' are equivalent, and case does not matter.
     parts = re.split(r"[-_.]+", name)
     return r"[-_.]+".join(re.escape(p) for p in parts)
 
 
 def find_line(text: str, name: str, template: str = r"(?<![\w.-]){name}(?![\w.-])") -> int | None:
-    """Line (1-based) of the first occurrence of the name; used only as evidence."""
+    r"""Find the line where a package is named, for the report's evidence column.
+
+    Used for formats whose parser does not keep line numbers (TOML, JSON). The
+    result is evidence only; it never affects the evaluation.
+
+    Args:
+        text: File content.
+        name: Package name; ``-``, ``_`` and ``.`` match each other, any case.
+        template: Regex with a ``{name}`` placeholder, to match only the right
+            context (e.g. a ``name = "..."`` line in a lock file).
+
+    Returns:
+        The 1-based line of the first match, or None.
+
+    Example:
+        >>> find_line("flask==2.0\nPyYAML==5.3\n", "pyyaml")
+        2
+    """
     pattern = re.compile(template.format(name=_name_pattern(name)), re.IGNORECASE)
     for n, line in enumerate(text.splitlines(), start=1):
         if pattern.search(line):
@@ -40,7 +59,23 @@ def requirement_to_package(
     direct: bool = True,
     group: str | None = None,
 ) -> tuple[Package | None, str | None]:
-    """Convert a PEP 508 string into a Package. Return (package, warning)."""
+    """Convert a PEP 508 requirement string into a package.
+
+    A direct URL reference (``name @ https://...``) gets an UNKNOWN version: the
+    URL does not tell which published release it matches.
+
+    Args:
+        text: Requirement, e.g. ``"requests[socks]>=2.31; python_version>'3.8'"``.
+            Environment markers are kept out of the evaluation (see limitations).
+        source: Manifest path, for the evidence.
+        line: Line in the manifest, if known.
+        direct: Whether the project declares it.
+        group: Dependency group, or None for the main dependencies.
+
+    Returns:
+        ``(package, None)`` on success, or ``(None, warning)`` for an invalid
+        requirement, so the caller can skip it and go on.
+    """
     try:
         req = Requirement(text)
     except InvalidRequirement as exc:

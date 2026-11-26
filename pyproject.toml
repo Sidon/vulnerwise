@@ -40,7 +40,6 @@ ignore = ["D105", "D107"]
 "tests/**" = ["S101", "D"]
 "conftest.py" = ["D"]
 # Being documented in stages 7b-7d (docs/PLAN.md); remove each line as its stage lands.
-"plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/adapters/**" = ["D"]
 "plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/application/**" = ["D"]
 "plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/cli.py" = ["D"]
 "plugins/vulnerwise/skills/vulnerwise/scripts/vulnerwise/__init__.py" = ["D"]

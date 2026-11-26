@@ -1,4 +1,10 @@
-"""setup.cfg (configparser) and setup.py (static analysis with ast, never executed)."""
+"""Readers for ``setup.cfg`` (configparser) and ``setup.py`` (``ast``, never executed).
+
+``setup.py`` is a program, and running it could execute anything. It is parsed
+statically instead: literal lists passed to ``setup(install_requires=...,
+extras_require=...)`` are read, including through a module-level variable. Lists
+built at runtime cannot be read, and the reader says so in a warning.
+"""
 
 from __future__ import annotations
 
@@ -13,6 +19,7 @@ from vulnerwise.ports.manifest_reader import ManifestKind, ManifestResult
 def _add(
     req: str, source: str, line: int | None, group: str | None, result: ManifestResult
 ) -> None:
+    """Add one requirement string to `result`, or its warning."""
     pkg, warning = requirement_to_package(req, source, line, group=group)
     if pkg:
         result.packages.append(pkg)
@@ -21,13 +28,20 @@ def _add(
 
 
 class SetupCfgReader:
+    """Reads ``[options] install_requires`` and ``[options.extras_require]`` from ``setup.cfg``.
+
+    ``file:`` references are not followed; they are reported.
+    """
+
     name = "setup.cfg"
     kind = ManifestKind.DECLARED
 
     def can_read(self, path: Path) -> bool:
+        """True for a file named ``setup.cfg``."""
         return path.name == "setup.cfg"
 
     def read(self, path: Path, root: Path) -> ManifestResult:
+        """Read the requirements; invalid INI gives a warning. See `ManifestReader.read`."""
         source = rel(path, root)
         result = ManifestResult(source=source, kind=self.kind)
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -57,13 +71,17 @@ class SetupCfgReader:
 
 
 class SetupPyReader:
+    """Reads literal dependency lists from ``setup.py`` without executing it."""
+
     name = "setup.py"
     kind = ManifestKind.DECLARED
 
     def can_read(self, path: Path) -> bool:
+        """True for a file named ``setup.py``."""
         return path.name == "setup.py"
 
     def read(self, path: Path, root: Path) -> ManifestResult:
+        """Parse the file and read every ``setup()`` call; see `ManifestReader.read`."""
         source = rel(path, root)
         result = ManifestResult(source=source, kind=self.kind)
         try:
@@ -100,6 +118,7 @@ class SetupPyReader:
 
     @staticmethod
     def _resolve(node: ast.expr, assigned: dict[str, ast.expr]) -> ast.expr:
+        """Follow a name to its module-level assignment, one level deep."""
         if isinstance(node, ast.Name) and node.id in assigned:
             return assigned[node.id]
         return node
@@ -112,6 +131,7 @@ class SetupPyReader:
         source: str,
         result: ManifestResult,
     ) -> None:
+        """Read a literal list or tuple of strings; anything else becomes a warning."""
         node = self._resolve(node, assigned)
         if not isinstance(node, ast.List | ast.Tuple):
             result.warnings.append(
@@ -127,6 +147,7 @@ class SetupPyReader:
     def _extras(
         self, node: ast.expr, assigned: dict[str, ast.expr], source: str, result: ManifestResult
     ) -> None:
+        """Read a literal ``extras_require`` dict; each key becomes ``optional:<key>``."""
         node = self._resolve(node, assigned)
         if not isinstance(node, ast.Dict):
             result.warnings.append(f"{source}:{node.lineno}: dynamic extras_require; not read")

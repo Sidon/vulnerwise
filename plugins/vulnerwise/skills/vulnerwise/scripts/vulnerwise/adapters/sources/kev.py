@@ -1,6 +1,10 @@
-"""CISA Known Exploited Vulnerabilities: known active exploitation.
+"""CISA Known Exploited Vulnerabilities (KEV): known active exploitation.
 
-Absence from the catalog does NOT mean the vulnerability is not exploited.
+A required source. The whole catalog (a single JSON feed, a few MB) is downloaded
+and cached for 24 h; only its CVE IDs, version and release date are kept.
+
+Absence from the catalog does NOT mean the vulnerability is not exploited: the
+report says "not in the catalog". A listing raises a finding to Critical.
 """
 
 from __future__ import annotations
@@ -18,6 +22,14 @@ NAME = "CISA KEV"
 
 
 class KevCatalog:
+    """The CISA KEV catalog, cache first.
+
+    Args:
+        transport: HTTP transport.
+        fetcher: Cache and fallback policy.
+        ttl: How long the downloaded catalog stays valid.
+    """
+
     name = NAME
 
     def __init__(
@@ -28,6 +40,7 @@ class KevCatalog:
         self._ttl = ttl
 
     def _load(self) -> dict[str, Any]:
+        """Download the feed and keep only what the audit needs."""
         feed = self._transport.get_json(KEV_URL)
         return {
             "catalogVersion": feed.get("catalogVersion", ""),
@@ -36,6 +49,15 @@ class KevCatalog:
         }
 
     def lookup(self, cve_ids: Collection[str]) -> tuple[SourceStatus, frozenset[str]]:
+        """Return the catalog status and which of `cve_ids` are listed.
+
+        Args:
+            cve_ids: CVEs of the relevant findings.
+
+        Returns:
+            The status (with the catalog version) and the listed CVEs. When the
+            catalog is unavailable, the set is empty and the status says so.
+        """
         fetched = self._fetcher.fetch("kev:catalog", self._ttl, self._load)
         if not fetched.ok:
             return SourceStatus(NAME, fetched.state, fetched.error, KEV_URL), frozenset()

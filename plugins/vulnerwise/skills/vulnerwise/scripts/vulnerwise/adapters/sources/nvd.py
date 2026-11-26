@@ -1,6 +1,12 @@
-"""NVD (CVE API 2.0): CVSS scores per CVE, used when OSV has no computable score.
+"""NVD (CVE API 2.0): CVSS scores per CVE, used when OSV.dev has no computable score.
 
-Public rate limit: 5 requests/30 s without a key, 50/30 s with `NVD_API_KEY`.
+Optional. Queried only for findings on pinned versions whose records carry no
+numeric score, typically those with only a CVSS 4.0 vector.
+
+Public rate limit: 5 requests per 30 s without a key, 50 with ``NVD_API_KEY``. The
+adapter waits 6.5 s (0.7 s with a key) between network requests and stops after 10
+CVEs (100 with a key); the rest are reported as not queried, and the source becomes
+PARTIAL. Each CVE is cached for 24 h.
 """
 
 from __future__ import annotations
@@ -22,7 +28,17 @@ _METRICS = ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30")
 
 
 def parse_nvd(payload: dict[str, Any]) -> list[list[Any]]:
-    """Extract [version, vector, score, source] for each CVSS version (Primary preferred)."""
+    """Extract one CVSS entry per version from an NVD response.
+
+    For each of CVSS 4.0, 3.1 and 3.0, the "Primary" entry (NVD's own) is preferred
+    over secondary ones (from the CNA). CVSS 2.0 is ignored.
+
+    Args:
+        payload: Response of ``/rest/json/cves/2.0?cveId=...``.
+
+    Returns:
+        ``[version, vector, score, source label]`` lists, JSON-friendly for the cache.
+    """
     out: list[list[Any]] = []
     for item in payload.get("vulnerabilities", []):
         metrics = item.get("cve", {}).get("metrics", {})
@@ -41,6 +57,18 @@ def parse_nvd(payload: dict[str, Any]) -> list[list[Any]]:
 
 
 class NvdSeverity:
+    """CVSS scores from NVD, cache first and within the public rate limit.
+
+    Args:
+        transport: HTTP transport.
+        fetcher: Cache and fallback policy.
+        api_key: Optional ``NVD_API_KEY``; raises the limits.
+        ttl: How long a CVE's scores stay valid.
+        max_requests: Network requests allowed per run; defaults to 10, or 100
+            with a key.
+        sleep: Waits between requests (replaced in tests).
+    """
+
     name = NAME
 
     def __init__(
@@ -62,6 +90,7 @@ class NvdSeverity:
         self._network_calls = 0
 
     def _load(self, cve: str) -> list[list[Any]]:
+        """Fetch one CVE, waiting first if a request was already made."""
         if self._network_calls:
             self._sleep(self._interval)
         self._network_calls += 1
@@ -69,6 +98,16 @@ class NvdSeverity:
         return parse_nvd(self._transport.get_json(f"{NVD_URL}?cveId={cve}", headers))
 
     def scores(self, cve_ids: Collection[str]) -> tuple[SourceStatus, dict[str, list[CvssScore]]]:
+        """Fetch CVSS scores for the given CVEs.
+
+        Cached CVEs never count against the request limit.
+
+        Args:
+            cve_ids: CVEs whose findings have no numeric score yet.
+
+        Returns:
+            The status (PARTIAL when the limit was reached) and the scores per CVE.
+        """
         results: dict[str, list[CvssScore]] = {}
         fetches: list[Fetched] = []
         skipped: list[str] = []

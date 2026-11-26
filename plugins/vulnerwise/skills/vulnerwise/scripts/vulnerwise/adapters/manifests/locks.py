@@ -1,7 +1,9 @@
-"""Lock files: poetry.lock, uv.lock and Pipfile.lock. They include transitive dependencies.
+"""Lock file readers: ``poetry.lock``, ``uv.lock`` and ``Pipfile.lock``.
 
-Packages from git, a local path or a URL get an unknown version: the declared number
-does not guarantee a match with the release published on PyPI.
+Lock files pin every dependency, transitive ones included, so they turn floating
+declarations into exact versions. Packages from git, a local path or a URL get an
+UNKNOWN version: the number recorded for them does not guarantee a match with the
+release published on PyPI.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ _TOML_NAME_LINE = r'^\s*name\s*=\s*"{name}"\s*$'
 
 
 def _load_toml(path: Path, source: str, result: ManifestResult) -> tuple[str, dict[str, Any]]:
+    """Read and parse a TOML lock file; on invalid TOML add a warning and return ``{}``."""
     text = path.read_text(encoding="utf-8", errors="replace")
     try:
         return text, tomllib.loads(text)
@@ -30,13 +33,22 @@ def _load_toml(path: Path, source: str, result: ManifestResult) -> tuple[str, di
 
 
 class PoetryLockReader:
+    """Reads ``poetry.lock``.
+
+    Every package is recorded as transitive; the declaration in ``pyproject.toml``
+    marks the direct ones when both are present. Groups other than ``main`` are
+    kept (e.g. ``"dev"``).
+    """
+
     name = "poetry.lock"
     kind = ManifestKind.LOCK
 
     def can_read(self, path: Path) -> bool:
+        """True for a file named ``poetry.lock``."""
         return path.name == "poetry.lock"
 
     def read(self, path: Path, root: Path) -> ManifestResult:
+        """Read every locked package; see `ManifestReader.read`."""
         source = rel(path, root)
         result = ManifestResult(source=source, kind=self.kind)
         text, data = _load_toml(path, source, result)
@@ -65,13 +77,22 @@ class PoetryLockReader:
 
 
 class UvLockReader:
+    """Reads ``uv.lock``.
+
+    Direct dependencies are the ones listed by the project's own entry (the
+    editable or virtual package, including workspace members, optional and dev
+    dependencies). Only registry packages get a pinned version.
+    """
+
     name = "uv.lock"
     kind = ManifestKind.LOCK
 
     def can_read(self, path: Path) -> bool:
+        """True for a file named ``uv.lock``."""
         return path.name == "uv.lock"
 
     def read(self, path: Path, root: Path) -> ManifestResult:
+        """Read every locked package except the project itself; see `ManifestReader.read`."""
         source = rel(path, root)
         result = ManifestResult(source=source, kind=self.kind)
         text, data = _load_toml(path, source, result)
@@ -110,13 +131,17 @@ class UvLockReader:
 
 
 class PipfileLockReader:
+    """Reads ``Pipfile.lock`` (JSON): the ``default`` and ``develop`` sections."""
+
     name = "Pipfile.lock"
     kind = ManifestKind.LOCK
 
     def can_read(self, path: Path) -> bool:
+        """True for a file named ``Pipfile.lock``."""
         return path.name == "Pipfile.lock"
 
     def read(self, path: Path, root: Path) -> ManifestResult:
+        """Read both sections; invalid JSON gives a warning and no packages."""
         source = rel(path, root)
         result = ManifestResult(source=source, kind=self.kind)
         text = path.read_text(encoding="utf-8", errors="replace")

@@ -1,11 +1,17 @@
-"""Static import scan (ast) to flag "probable usage" of a package.
+"""Static import scan (``ast``) that flags "probable usage" of a package.
 
-The importable name of a distribution comes from, in order:
-1. `top_level.txt`/`RECORD` in the project virtualenv (.venv, venv, env), if any;
-2. a table of known cases where the name differs (PyYAML -> yaml);
-3. the normalized name (`python-dateutil` -> `python_dateutil`, `dateutil`).
+The project's ``.py`` files are parsed, never executed, and their imports matched
+against the importable names of each affected distribution. Those names come from,
+in order:
 
-It only shows that the module is imported, not that the vulnerable function is called.
+1. ``top_level.txt`` or ``RECORD`` in the project virtualenv (``.venv``, ``venv``,
+   ``env``), when there is one;
+2. a table of known cases where the names differ (PyYAML -> ``yaml``);
+3. the normalised name and common variants (``python-dateutil`` ->
+   ``python_dateutil``, ``dateutil``).
+
+Probable usage only shows that the module is imported, not that the vulnerable
+function is called. It is context for the reader and never changes the risk level.
 """
 
 from __future__ import annotations
@@ -75,6 +81,7 @@ KNOWN_IMPORTS: dict[str, tuple[str, ...]] = {
 
 
 def _venv_site_packages(root: Path) -> list[Path]:
+    """Find ``site-packages`` directories of virtualenvs at the project root."""
     found: list[Path] = []
     for env in (".venv", "venv", "env"):
         base = root / env
@@ -87,7 +94,15 @@ def _venv_site_packages(root: Path) -> list[Path]:
 
 
 def venv_import_names(root: Path) -> dict[str, set[str]]:
-    """Map of distribution -> top-level modules, read from the project's installed metadata."""
+    """Read which top-level modules each installed distribution provides.
+
+    Args:
+        root: Project root, where a virtualenv may live.
+
+    Returns:
+        ``{normalised distribution name: {module, ...}}``; empty when the project
+        has no virtualenv. Unreadable metadata is skipped.
+    """
     out: dict[str, set[str]] = {}
     for site in _venv_site_packages(root):
         for info in site.glob("*.dist-info"):
@@ -118,6 +133,22 @@ def venv_import_names(root: Path) -> dict[str, set[str]]:
 
 
 def candidate_modules(dist: str, venv_map: dict[str, set[str]]) -> set[str]:
+    """Return the module names a distribution is likely imported as.
+
+    Args:
+        dist: Distribution name, in any spelling.
+        venv_map: Result of `venv_import_names`; it takes precedence when it knows
+            the distribution.
+
+    Returns:
+        Candidate module names.
+
+    Example:
+        >>> sorted(candidate_modules("python-dateutil", {}))
+        ['dateutil']
+        >>> sorted(candidate_modules("some-lib", {}))
+        ['some_lib']
+    """
     name = canonicalize_name(dist)
     if name in venv_map:
         return set(venv_map[name])
@@ -134,6 +165,12 @@ def candidate_modules(dist: str, venv_map: dict[str, set[str]]) -> set[str]:
 
 
 def _imports(tree: ast.AST) -> Iterator[tuple[str, int]]:
+    """Yield ``(module, line)`` for every import the scan can see statically.
+
+    Covers ``import x``, absolute ``from x import y``, and calls to ``__import__`` or
+    ``importlib.import_module`` with a literal name. Relative imports are skipped:
+    they never name a third-party package.
+    """
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -154,10 +191,21 @@ def _imports(tree: ast.AST) -> Iterator[tuple[str, int]]:
 
 
 def _matches(module: str, candidate: str) -> bool:
+    """True when `module` is `candidate` or one of its submodules."""
     return module == candidate or module.startswith(candidate + ".")
 
 
 class ImportScanner:
+    """Finds imports of packages in the project's Python files.
+
+    Virtualenvs, caches and build directories are skipped, files above 1 MB are not
+    parsed, and at most 5 locations are kept per package.
+
+    Args:
+        root: Project directory, or a file whose parent is used.
+        max_files: Files to parse before stopping; beyond it the scan is PARTIAL.
+    """
+
     name = NAME
 
     def __init__(self, root: Path, max_files: int = MAX_FILES) -> None:
@@ -165,6 +213,7 @@ class ImportScanner:
         self._max_files = max_files
 
     def _python_files(self) -> Iterator[Path]:
+        """Yield the project's ``.py`` files in a stable order."""
         for dirpath, dirnames, filenames in os.walk(self._root):
             dirnames[:] = sorted(
                 d for d in dirnames if d not in SKIP_DIRS and not d.endswith(".egg-info")
@@ -174,6 +223,16 @@ class ImportScanner:
                     yield Path(dirpath) / f
 
     def scan(self, package_names: Collection[str]) -> tuple[SourceStatus, dict[str, list[str]]]:
+        """Find where each package is imported.
+
+        Args:
+            package_names: Normalised names of packages with findings.
+
+        Returns:
+            The status and, for every package, its ``file:line`` evidence (empty
+            when no import was found). Files that fail to parse are counted in the
+            status detail.
+        """
         venv_map = venv_import_names(self._root)
         wanted = {name: candidate_modules(name, venv_map) for name in package_names}
         evidence: dict[str, list[str]] = {name: [] for name in package_names}

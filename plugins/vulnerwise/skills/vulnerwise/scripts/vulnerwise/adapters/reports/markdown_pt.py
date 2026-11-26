@@ -1,4 +1,9 @@
-"""Portuguese (pt-BR) Markdown report."""
+"""Portuguese (pt-BR) Markdown report, for ``--lang pt-BR``.
+
+Same sections and evidence rules as the English report. Only the fixed labels are
+translated (the `_RISK`, `_STATUS`, `_STATE`... maps); evaluation reasons, source
+details and warnings come from the domain and stay in English.
+"""
 
 from __future__ import annotations
 
@@ -67,29 +72,35 @@ _KIND = {"declared": "declarado", "environment": "ambiente", "lock": "lock"}
 
 
 def _n(count: int, singular: str, plural: str) -> str:
+    """Count with the singular or plural noun, e.g. ``1 package``."""
     return f"{count} {singular if count == 1 else plural}"
 
 
 def _cell(text: object) -> str:
+    """Make text safe for a table cell: escape pipes, flatten newlines."""
     return str(text).replace("|", "\\|").replace("\n", " ").strip()
 
 
 def _date(dt: datetime | None) -> str:
+    """Format a query date in UTC; an em dash when unknown."""
     return dt.strftime("%Y-%m-%d %H:%M UTC") if dt else "—"
 
 
 def _table(header: Sequence[str], rows: Iterable[Sequence[object]]) -> list[str]:
+    """Render a Markdown table as lines."""
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     lines += ["| " + " | ".join(_cell(c) for c in row) + " |" for row in rows]
     return lines
 
 
 def _short_list(items: Sequence[str], limit: int = 5) -> str:
+    """Join the first `limit` items and say how many more there are."""
     shown = ", ".join(items[:limit])
     return shown + (f" e mais {len(items) - limit}" if len(items) > limit else "")
 
 
 def _cvss(f: Finding) -> str:
+    """CVSS cell: score, version and source; a dagger when sources disagree."""
     best = f.risk.cvss
     if best is None or best.score is None:
         return "sem nota"
@@ -98,10 +109,12 @@ def _cvss(f: Finding) -> str:
 
 
 def _kev(f: Finding) -> str:
+    """KEV cell: "Sim", "não consta" (never "não explorada") or "?" when not queried."""
     return {KevStatus.LISTED: "**Sim**", KevStatus.NOT_LISTED: "não consta"}.get(f.kev, "?")
 
 
 def _epss(f: Finding) -> str:
+    """EPSS cell: ``score (pNN)``, "sem nota", "sem CVE" or "?" when not queried."""
     if f.epss is not None:
         return f"{f.epss.score:.3f} (p{int(f.epss.percentile * 100)})"
     if not f.vulnerability.cve_ids:
@@ -110,6 +123,7 @@ def _epss(f: Finding) -> str:
 
 
 def _usage(f: Finding) -> str:
+    """Usage cell, with the first import locations as evidence."""
     if f.usage is Usage.PROBABLE:
         return "provável (" + ", ".join(f.usage_evidence[:2]) + ")"
     if f.usage is Usage.NOT_FOUND:
@@ -118,6 +132,7 @@ def _usage(f: Finding) -> str:
 
 
 def _usage_summary(report: AuditReport) -> str | None:
+    """Summary row on probable usage; None when usage was not checked."""
     affected = [f for f in report.findings if f.status is Status.AFFECTED]
     if not affected or all(f.usage is Usage.UNKNOWN for f in affected):
         return None
@@ -130,17 +145,20 @@ def _usage_summary(report: AuditReport) -> str | None:
 
 
 def _ids(f: Finding) -> str:
+    """Displayed ID followed by its aliases."""
     others = sorted(f.vulnerability.aliases)
     return f.vulnerability.id + (f" ({', '.join(others)})" if others else "")
 
 
 def _code_summary(report: AuditReport) -> str:
+    """Summary row on Bandit findings, counted by severity."""
     counts = {lv: sum(i.severity is lv for i in report.code_issues) for lv in IssueLevel}
     parts = [f"{_ISSUE[lv].lower()}: {counts[lv]}" for lv in IssueLevel if counts[lv]]
     return f"{len(report.code_issues)} (severidade: {', '.join(parts)})"
 
 
 def _exploitation(report: AuditReport) -> str:
+    """Summary row on known exploitation; KEV absence is "not found", never "not exploited"."""
     relevant = [f for f in report.findings if f.status is Status.AFFECTED]
     if any(f.kev is KevStatus.LISTED for f in relevant):
         n = sum(f.kev is KevStatus.LISTED for f in relevant)
@@ -153,9 +171,23 @@ def _exploitation(report: AuditReport) -> str:
 
 
 class MarkdownPortugueseReportWriter:
+    """Renders the report as Portuguese (pt-BR) Markdown."""
+
     format = "md"
 
     def render(self, report: AuditReport) -> str:
+        """Render the full report.
+
+        Sections, in order: degraded notice (when a required source failed), risk
+        summary, pinned findings with details, unresolved dependencies,
+        remediation, Bandit findings, consulted sources, limitations.
+
+        Args:
+            report: The audit result.
+
+        Returns:
+            The Markdown text, ending with a newline.
+        """
         out: list[str] = [f"# Auditoria de dependências Python: {report.project}", ""]
         out.append(f"Gerado por vulnerwise {__version__} em {_date(report.generated_at)}.")
         if report.degraded:
@@ -180,6 +212,7 @@ class MarkdownPortugueseReportWriter:
     # -- sections ----------------------------------------------------------------
 
     def _summary(self, report: AuditReport) -> list[str]:
+        """Risk summary table."""
         pk = report.packages
         direct = sum(p.direct for p in pk)
         by_pin = {k: sum(p.version.pin is k for p in pk) for k in PinKind}
@@ -229,6 +262,7 @@ class MarkdownPortugueseReportWriter:
         return ["## Resumo de risco", "", *_table(("Campo", "Resultado"), rows), ""]
 
     def _findings(self, report: AuditReport) -> list[str]:
+        """Findings table for pinned versions, then details for the first `MAX_DETAILS`."""
         out = ["## Vulnerabilidades em versões fixadas", ""]
         if not report.findings:
             return [*out, "Nenhum achado nas versões fixadas.", ""]
@@ -291,6 +325,7 @@ class MarkdownPortugueseReportWriter:
         return [*out, ""]
 
     def _unresolved(self, report: AuditReport) -> list[str]:
+        """Dependencies with no determined version, one row each."""
         if not report.unresolved:
             return []
         out = [
@@ -318,6 +353,7 @@ class MarkdownPortugueseReportWriter:
         return [*out, *_table(header, rows), ""]
 
     def _remediation(self, report: AuditReport) -> list[str]:
+        """Upgrade table and commands per package manager."""
         ups = remediation.upgrades(report)
         cmds = remediation.commands(report)
         if not ups and not cmds:
@@ -352,6 +388,7 @@ class MarkdownPortugueseReportWriter:
         return [*out, ""]
 
     def _code(self, report: AuditReport) -> list[str]:
+        """Bandit findings; low severity only counted."""
         if not report.code_issues:
             return []
         shown = [i for i in report.code_issues if i.severity is not IssueLevel.LOW]
@@ -382,6 +419,7 @@ class MarkdownPortugueseReportWriter:
         return [*out, ""]
 
     def _sources(self, report: AuditReport) -> list[str]:
+        """Consulted sources with state and original query date."""
         rows = [
             (s.name, _STATE[s.state], _date(s.retrieved_at), s.detail or "—", s.url or "—")
             for s in report.sources
@@ -395,6 +433,7 @@ class MarkdownPortugueseReportWriter:
         return [*out, ""]
 
     def _limitations(self, report: AuditReport) -> list[str]:
+        """Fixed limitations and manifest-reading warnings."""
         out = ["## Limitações e avisos", ""]
         out += [f"- {text}" for text in LIMITATIONS]
         warnings = list(report.warnings)

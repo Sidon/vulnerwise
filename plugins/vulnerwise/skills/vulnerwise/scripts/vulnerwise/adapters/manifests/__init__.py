@@ -1,4 +1,9 @@
-"""Manifest adapters and file discovery in the project."""
+"""Manifest readers and the discovery of manifests in a project.
+
+Readers never execute project code. Discovery walks the project up to four levels
+deep, skipping virtualenvs, VCS metadata, caches and build output (`SKIP_DIRS`), so
+an installed copy of a dependency is never mistaken for a declaration.
+"""
 
 from __future__ import annotations
 
@@ -22,6 +27,7 @@ SKIP_DIRS = frozenset(
 
 
 def default_readers() -> list[ManifestReader]:
+    """Return one reader per supported format; the first match wins in `discover`."""
     return [
         RequirementsReader(),
         PyprojectReader(),
@@ -36,7 +42,17 @@ def default_readers() -> list[ManifestReader]:
 def discover(
     root: Path, readers: Sequence[ManifestReader], max_depth: int = 4
 ) -> list[tuple[Path, ManifestReader]]:
-    """Find manifests under `root`, skipping virtualenvs and build artifacts."""
+    """Find the manifests of a project.
+
+    Args:
+        root: Project directory, or a single manifest file.
+        readers: Readers to try, in order.
+        max_depth: Directory levels to descend below `root`.
+
+    Returns:
+        ``(path, reader)`` pairs in a stable, sorted order. For a file, at most one
+        pair; an empty list when nothing matches.
+    """
     if root.is_file():
         return [(root, r) for r in readers if r.can_read(root)][:1]
     found: list[tuple[Path, ManifestReader]] = []

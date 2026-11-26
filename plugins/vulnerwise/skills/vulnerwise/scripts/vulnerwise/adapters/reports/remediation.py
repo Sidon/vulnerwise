@@ -1,8 +1,10 @@
-"""Remediation plan: target version per package and commands for pip, poetry and uv.
+"""Remediation plan: a target version per package and commands for pip, poetry and uv.
 
-The target is the highest of the minimum fixed versions of the package's findings.
-It is not checked against advisories that do not affect the current version, so the
-report recommends re-running the audit after upgrading.
+The target is the highest of the minimum fixed versions of a package's findings, so
+one upgrade clears all of them. It is not checked against advisories that do not
+affect the current version, which is why every report asks for a new audit after
+upgrading. Commands are proposals: the skill applies them only after the user
+confirms.
 """
 
 from __future__ import annotations
@@ -22,6 +24,18 @@ TOOLS = ("pip", "poetry", "uv")
 
 @dataclass(frozen=True)
 class Upgrade:
+    """Upgrade of a pinned, affected package.
+
+    Attributes:
+        package: Normalised name.
+        current: Installed or locked version.
+        target: Version that clears every finding with a published fix; None when no
+            finding has one.
+        direct: True when the project declares the package (any occurrence).
+        ids: Displayed IDs of the findings it addresses.
+        without_fix: IDs with no published fix; an upgrade cannot clear them.
+    """
+
     package: str
     current: str
     target: str | None
@@ -31,11 +45,21 @@ class Upgrade:
 
     @property
     def spec(self) -> str:
+        """Requirement string for the commands, e.g. ``"pyyaml>=5.4"``."""
         return f"{self.package}>={self.target}"
 
 
 @dataclass(frozen=True)
 class Floor:
+    """Suggested lower bound for a dependency with a floating or unknown version.
+
+    Attributes:
+        package: Normalised name.
+        declared: The specifier as declared (e.g. ``">=2.0"``).
+        floor: Lower bound that clears every advisory the range allows.
+        direct: True when the project declares the package.
+    """
+
     package: str
     declared: str
     floor: str
@@ -43,10 +67,12 @@ class Floor:
 
     @property
     def spec(self) -> str:
+        """Requirement string for the commands, e.g. ``"pytest>=7.2"``."""
         return f"{self.package}>={self.floor}"
 
 
 def _max_version(values: list[str]) -> str | None:
+    """Highest version in the list; None when empty or any value is not PEP 440."""
     try:
         return str(max(PkgVersion(v) for v in values)) if values else None
     except InvalidVersion:
@@ -54,6 +80,17 @@ def _max_version(values: list[str]) -> str | None:
 
 
 def upgrades(report: AuditReport) -> list[Upgrade]:
+    """Plan one upgrade per affected package and version.
+
+    The same package pinned at different versions in different subprojects gives
+    one upgrade per version.
+
+    Args:
+        report: The audit result.
+
+    Returns:
+        Upgrades sorted by package name.
+    """
     groups: dict[tuple[str, str], list[Finding]] = defaultdict(list)
     for f in report.findings:
         if f.status is Status.AFFECTED and f.package.version.exact:
@@ -75,6 +112,15 @@ def upgrades(report: AuditReport) -> list[Upgrade]:
 
 
 def floors(report: AuditReport) -> list[Floor]:
+    """Suggest lower bounds for unresolved dependencies that declare a range.
+
+    Args:
+        report: The audit result.
+
+    Returns:
+        One floor per unresolved dependency with a declared specifier and a
+        suggested floor (every advisory has a published fix).
+    """
     return [
         Floor(u.package.name, u.package.version.spec, floor, u.package.direct)
         for u in report.unresolved
@@ -83,6 +129,7 @@ def floors(report: AuditReport) -> list[Floor]:
 
 
 def detected_tools(report: AuditReport) -> list[str]:
+    """Package managers the project uses, from its lock files (``poetry``, ``uv``)."""
     names = {m.source.rsplit("/", 1)[-1] for m in report.manifests}
     found = []
     if "poetry.lock" in names:
@@ -93,8 +140,11 @@ def detected_tools(report: AuditReport) -> list[str]:
 
 
 def _merged_specs(report: AuditReport) -> list[tuple[str, str, bool]]:
-    """One (name, spec, direct) per package: the same package can appear at several
-    versions (one per subproject); keep the highest target, direct if any is direct."""
+    """Merge upgrades and floors into one ``(name, spec, direct)`` per package.
+
+    A package can appear at several versions, one per subproject. The highest
+    target wins, and the package counts as direct if any occurrence is direct.
+    """
     wanted: dict[str, tuple[str, bool]] = {}
     entries = [(u.package, u.target, u.direct) for u in upgrades(report) if u.target]
     entries += [(f.package, f.floor, f.direct) for f in floors(report)]
@@ -108,6 +158,19 @@ def _merged_specs(report: AuditReport) -> list[tuple[str, str, bool]]:
 
 
 def commands(report: AuditReport) -> dict[str, list[str]]:
+    """Build the upgrade commands for each package manager.
+
+    Direct dependencies get ``poetry add`` / ``uv add`` with the new lower bound.
+    Transitive ones get ``poetry update`` / ``uv lock --upgrade-package``, since
+    adding them would turn them into direct dependencies.
+
+    Args:
+        report: The audit result.
+
+    Returns:
+        ``{"pip": [...], "poetry": [...], "uv": [...]}``, or ``{}`` when there is
+        nothing to upgrade. Each package appears once per tool.
+    """
     specs = _merged_specs(report)
     if not specs:
         return {}

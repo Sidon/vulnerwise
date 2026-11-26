@@ -1,4 +1,11 @@
-"""pyproject.toml: PEP 621, PEP 735 (dependency-groups), uv and Poetry."""
+"""Reader for ``pyproject.toml``: PEP 621, PEP 735 dependency groups, uv and Poetry.
+
+Read tables: ``[project].dependencies`` and ``optional-dependencies``,
+``[dependency-groups]``, ``[tool.uv].dev-dependencies``, and Poetry's
+``dependencies``, ``dev-dependencies`` and ``group.*.dependencies``. Poetry
+constraints are converted to PEP 440. Dependencies declared ``dynamic`` cannot be
+read without running the build, so they produce a warning.
+"""
 
 from __future__ import annotations
 
@@ -13,13 +20,17 @@ from vulnerwise.ports.manifest_reader import ManifestKind, ManifestResult
 
 
 class PyprojectReader:
+    """Reads the dependencies declared in ``pyproject.toml``."""
+
     name = "pyproject"
     kind = ManifestKind.DECLARED
 
     def can_read(self, path: Path) -> bool:
+        """True for a file named ``pyproject.toml``."""
         return path.name == "pyproject.toml"
 
     def read(self, path: Path, root: Path) -> ManifestResult:
+        """Read every dependency table; see `ManifestReader.read`."""
         source = rel(path, root)
         result = ManifestResult(source=source, kind=self.kind)
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -56,6 +67,7 @@ class PyprojectReader:
     def _pep508_list(
         reqs: Any, group: str | None, source: str, text: str, result: ManifestResult
     ) -> None:
+        """Add a list of PEP 508 strings; PEP 735 ``include-group`` tables are skipped."""
         if not isinstance(reqs, list):
             return
         for req in reqs:
@@ -76,6 +88,7 @@ class PyprojectReader:
     def _poetry_table(
         table: Any, group: str | None, source: str, text: str, result: ManifestResult
     ) -> None:
+        """Add a Poetry dependency table; ``python`` is the interpreter, not a package."""
         if not isinstance(table, dict):
             return
         for name, value in table.items():
@@ -94,6 +107,12 @@ class PyprojectReader:
 
     @staticmethod
     def _poetry_version(entry: Any) -> Version:
+        """Classify the version of one Poetry entry.
+
+        The entry is a constraint string, or a table with ``version``, ``git``,
+        ``path`` or ``url``. Git, path and URL sources and unconvertible constraints
+        become UNKNOWN.
+        """
         if isinstance(entry, str):
             spec = entry
         elif isinstance(entry, dict):

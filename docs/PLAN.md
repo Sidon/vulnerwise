@@ -22,7 +22,7 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 3 (README) | Done; see stage 3 below for the commits |
 | Stage 4 (EPSS) | Done; see stage 4 below |
 | Stage 5 (hygiene) | Done, commit `f7ce0b4`; first CI run green on 3.11 and 3.13 |
-| Stage 7 (docstrings) | 7a and 7b done |
+| Stage 7 (docstrings) | 7a, 7b and 7c done |
 | Tests | 192 pass |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Making it public is stage 6 |
 
@@ -122,7 +122,7 @@ Decided 2026-11-26: Google style, enforced by ruff (`D` rules, google convention
 
 - 7a ✅ Guideline in CLAUDE.md, ruff `D` enabled. Package directories not yet documented are listed in `per-file-ignores`; each stage removes its lines.
 - 7b ✅ `domain/` and `ports/`. Docstring examples now run as doctests (`--doctest-modules`; `__main__.py` and `tests/fixtures` excluded, since importing them would run code).
-- 7c `adapters/`.
+- 7c ✅ `adapters/`: each source adapter names its endpoint, limits, cache TTL and failure state.
 - 7d `application/`, `cli.py`, package `__init__`/`__main__`. No `D` ignores left for the package.
 
 No behaviour change: every stage keeps the test suite unchanged and green.

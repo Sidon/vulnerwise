@@ -1,4 +1,9 @@
-"""Conversion of Poetry version constraints into PEP 440 specifiers.
+"""Convert Poetry version constraints into PEP 440 specifiers.
+
+Poetry adds operators that PEP 440 lacks: caret (``^1.2``), tilde (``~1.2``) and a
+bare version meaning exact equality. They are rewritten as PEP 440 ranges so the
+same evaluation applies. Alternatives (``||``) have no PEP 440 equivalent and are
+left unconverted, which makes the version unknown rather than guessed.
 
 Reference: https://python-poetry.org/docs/dependency-specification/
 """
@@ -11,11 +16,13 @@ _VERSION = re.compile(r"^\d+(\.\d+)*([a-zA-Z0-9.+-]*)$")
 
 
 def _release(text: str) -> list[int] | None:
+    """Leading numeric release of a version, e.g. ``"1.2.3b1"`` -> ``[1, 2, 3]``."""
     m = re.match(r"^(\d+(?:\.\d+)*)", text)
     return [int(x) for x in m.group(1).split(".")] if m else None
 
 
 def _caret(text: str) -> str | None:
+    """``^x.y.z``: allow changes that do not modify the left-most non-zero component."""
     rel = _release(text)
     if rel is None:
         return None
@@ -29,6 +36,7 @@ def _caret(text: str) -> str | None:
 
 
 def _tilde(text: str) -> str | None:
+    """``~x.y.z``: allow patch-level changes (minor-level for ``~x``)."""
     rel = _release(text)
     if rel is None:
         return None
@@ -39,6 +47,7 @@ def _tilde(text: str) -> str | None:
 
 
 def _one(clause: str) -> str | None:
+    """Convert one clause; ``""`` means "any version", None means not convertible."""
     clause = clause.strip()
     if clause in ("", "*"):
         return ""
@@ -56,7 +65,27 @@ def _one(clause: str) -> str | None:
 
 
 def poetry_to_pep440(constraint: str) -> str | None:
-    """Return the PEP 440 specifier, or None if it cannot be expressed (e.g. '||')."""
+    """Convert a Poetry constraint into a PEP 440 specifier.
+
+    Args:
+        constraint: Poetry constraint, e.g. ``"^1.2"``, ``">=1.0 <2.0"``, ``"1.4.2"``.
+
+    Returns:
+        The PEP 440 specifier (``""`` for any version), or None when the constraint
+        cannot be expressed, such as alternatives with ``||``.
+
+    Example:
+        >>> poetry_to_pep440("^1.2.3")
+        '>=1.2.3,<2.0.0'
+        >>> poetry_to_pep440("^0.2.3")
+        '>=0.2.3,<0.3.0'
+        >>> poetry_to_pep440("~1.2")
+        '>=1.2,<1.3'
+        >>> poetry_to_pep440("1.4.2")
+        '==1.4.2'
+        >>> poetry_to_pep440("^1.0 || ^2.0") is None
+        True
+    """
     if "||" in constraint or "|" in constraint:
         return None
     clauses = [c for c in re.split(r"\s*,\s*|\s+(?=[<>=!~^])", constraint.strip()) if c]

@@ -1,4 +1,10 @@
-"""pip-audit (PyPA), used only when already installed. Optional source."""
+"""pip-audit (PyPA): an optional second opinion, used only when already installed.
+
+pip-audit is run as a subprocess on a temporary requirements file with the pinned
+versions (``--no-deps --disable-pip``), so nothing is installed and no resolver
+runs. It is skipped when it is not on the PATH, in offline mode, or when no version
+is pinned. A failure is listed in the sources and never makes the report degraded.
+"""
 
 from __future__ import annotations
 
@@ -24,10 +30,12 @@ Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
 def _now() -> datetime:
+    """Current time in UTC (replaced by a fixed clock in tests)."""
     return datetime.now(UTC)
 
 
 def _min_fix_above(version: str, fixes: Sequence[str]) -> str | None:
+    """Lowest fixed version above the current one; None if none or not PEP 440."""
     try:
         current = PkgVersion(version)
         above = sorted(PkgVersion(f) for f in fixes if PkgVersion(f) > current)
@@ -37,6 +45,19 @@ def _min_fix_above(version: str, fixes: Sequence[str]) -> str | None:
 
 
 def parse_pip_audit(payload: dict[str, Any], retrieved_at: datetime) -> list[Vulnerability]:
+    """Convert pip-audit JSON output into vulnerabilities.
+
+    pip-audit only says that the audited version is affected and lists the fixed
+    versions. The range ``[version, lowest fix)`` is the narrowest reading of that,
+    and the audited version is also listed explicitly.
+
+    Args:
+        payload: Output of ``pip-audit --format json``.
+        retrieved_at: When pip-audit ran.
+
+    Returns:
+        One vulnerability per package and advisory.
+    """
     out: list[Vulnerability] = []
     for dep in payload.get("dependencies", []):
         name, version = canonicalize_name(dep.get("name", "")), str(dep.get("version", ""))
@@ -60,6 +81,16 @@ def parse_pip_audit(payload: dict[str, Any], retrieved_at: datetime) -> list[Vul
 
 
 class PipAuditSource:
+    """Advisories from a locally installed pip-audit.
+
+    Args:
+        offline: Skip the run (pip-audit needs the network).
+        which: Finds the executable (replaced in tests).
+        runner: Runs the subprocess (replaced in tests).
+        timeout: Seconds before a run is abandoned.
+        clock: Source of the run time.
+    """
+
     name = NAME
 
     def __init__(
@@ -77,10 +108,20 @@ class PipAuditSource:
         self._clock = clock
 
     def _status(self, state: SourceState, detail: str) -> SourceStatus:
+        """Status of this optional source; no date when it was skipped."""
         when = None if state is SourceState.SKIPPED else self._clock()
         return SourceStatus(NAME, state, detail, required=False, retrieved_at=when)
 
     def query(self, queries: Sequence[Query]) -> SourceResult:
+        """Audit the pinned queries; unpinned ones are ignored.
+
+        Args:
+            queries: Packages to look up.
+
+        Returns:
+            SKIPPED when not installed, offline or nothing is pinned; UNAVAILABLE
+            when every run failed; PARTIAL when some did; otherwise OK.
+        """
         pinned = [q for q in queries if q.version]
         exe = self._which("pip-audit")
         if exe is None:
@@ -113,6 +154,7 @@ class PipAuditSource:
         return SourceResult(self._status(state, detail), vulns)
 
     def _run(self, exe: str, batch: Sequence[Query]) -> tuple[dict[str, Any] | None, str]:
+        """Run pip-audit on one batch; return the parsed JSON or None and an error."""
         with tempfile.TemporaryDirectory() as tmp:
             req = Path(tmp) / "requirements.txt"
             req.write_text("".join(f"{q.name}=={q.version}\n" for q in batch))
@@ -133,8 +175,12 @@ class PipAuditSource:
 
 
 def _unique_name_batches(queries: Sequence[Query]) -> list[list[Query]]:
-    """pip-audit rejects the same package twice in one file (e.g. jinja2 2.10 at the root and
-    3.0.1 in a subproject): each batch carries at most one version per name."""
+    """Split queries so no batch has the same package twice.
+
+    pip-audit rejects a requirements file that pins one package twice, which happens
+    when subprojects pin different versions (e.g. jinja2 2.10 at the root and 3.0.1
+    in a service). Each batch carries at most one version per name.
+    """
     batches: list[list[Query]] = []
     names: list[set[str]] = []
     for q in queries:

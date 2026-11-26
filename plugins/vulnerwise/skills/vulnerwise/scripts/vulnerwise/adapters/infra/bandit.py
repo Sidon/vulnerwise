@@ -1,7 +1,11 @@
-"""Bandit (PyCQA): unsafe patterns in the code. Optional; runs only when installed.
+"""Bandit (PyCQA): unsafe patterns in the project's own code.
 
-Covers, among others: eval/exec (B307), pickle (B301/B403), yaml.load (B506),
-subprocess with shell=True (B602/B604), hard-coded passwords and tokens (B105-B107).
+Optional: runs only with ``--bandit`` and when ``bandit`` is on the PATH. Covers,
+among others: eval/exec (B307), pickle (B301/B403), yaml.load (B506), subprocess
+with shell=True (B602/B604), hard-coded passwords and tokens (B105-B107).
+
+Bandit reports patterns, not confirmed vulnerabilities; its findings never change
+the dependency risk.
 """
 
 from __future__ import annotations
@@ -22,6 +26,16 @@ Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
 def parse_bandit(payload: dict[str, Any], root: Path) -> list[CodeIssue]:
+    """Convert Bandit JSON output into code issues.
+
+    Args:
+        payload: Output of ``bandit -f json``.
+        root: Directory Bandit ran in; file paths are made relative to it.
+
+    Returns:
+        One issue per Bandit result. Unknown severity or confidence values become
+        `IssueLevel.UNDEFINED`.
+    """
     out: list[CodeIssue] = []
     for r in payload.get("results", []):
         filename = Path(str(r.get("filename", "")))
@@ -47,6 +61,17 @@ def parse_bandit(payload: dict[str, Any], root: Path) -> list[CodeIssue]:
 
 
 class BanditAnalyzer:
+    """Runs a locally installed Bandit over the project.
+
+    Virtualenvs, caches and build directories (`SKIP_DIRS`) are excluded.
+
+    Args:
+        root: Project directory, or a file whose parent is used.
+        which: Finds the executable (replaced in tests).
+        runner: Runs the subprocess (replaced in tests).
+        timeout: Seconds before the run is abandoned.
+    """
+
     name = NAME
 
     def __init__(
@@ -62,9 +87,16 @@ class BanditAnalyzer:
         self._timeout = timeout
 
     def _status(self, state: SourceState, detail: str) -> SourceStatus:
+        """Status of this optional analyser."""
         return SourceStatus(NAME, state, detail, "https://bandit.readthedocs.io", required=False)
 
     def analyze(self) -> tuple[SourceStatus, list[CodeIssue]]:
+        """Run Bandit and parse its findings.
+
+        Returns:
+            SKIPPED when Bandit is not installed, UNAVAILABLE when it fails or its
+            output is not JSON, otherwise OK with the issues.
+        """
         exe = self._which("bandit")
         if exe is None:
             return self._status(SourceState.SKIPPED, "not installed (pip install bandit)"), []

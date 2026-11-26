@@ -25,7 +25,15 @@ MAX_PER_REQUEST = 100
 
 
 def parse_epss(payload: dict[str, Any]) -> dict[str, list[Any]]:
-    """{CVE: [score, percentile, date]}; the API sends the numbers as strings."""
+    """Read the scores from an EPSS API response.
+
+    Args:
+        payload: Response of ``/data/v1/epss?cve=...``.
+
+    Returns:
+        ``{cve: [score, percentile, model date]}``. The API sends the numbers as
+        strings; malformed items are skipped.
+    """
     out: dict[str, list[Any]] = {}
     for item in payload.get("data", []):
         try:
@@ -40,7 +48,17 @@ def parse_epss(payload: dict[str, Any]) -> dict[str, list[Any]]:
 
 
 def chunks(cve_ids: Sequence[str]) -> Iterator[list[str]]:
-    """Split the CVEs so each request stays within the documented parameter size."""
+    """Split CVEs into batches that fit one request.
+
+    The ``cve`` parameter accepts at most 2000 characters, and the API returns 100
+    items per page by default; batches respect both.
+
+    Args:
+        cve_ids: CVEs to query, in order.
+
+    Yields:
+        Lists of CVEs, preserving the order.
+    """
     batch: list[str] = []
     size = 0
     for cve in cve_ids:
@@ -55,6 +73,14 @@ def chunks(cve_ids: Sequence[str]) -> Iterator[list[str]]:
 
 
 class EpssPrediction:
+    """EPSS scores from FIRST, cache first.
+
+    Args:
+        transport: HTTP transport.
+        fetcher: Cache and fallback policy.
+        ttl: How long a CVE's score stays valid; FIRST publishes new scores daily.
+    """
+
     name = NAME
 
     def __init__(
@@ -66,9 +92,11 @@ class EpssPrediction:
 
     @staticmethod
     def _key(cve: str) -> str:
+        """Cache key of one CVE."""
         return f"epss:cve:{cve}"
 
     def _request(self, batch: list[str]) -> dict[str, list[Any]]:
+        """Query one batch; raise `NetworkError` on an unexpected response."""
         url = f"{EPSS_URL}?cve={','.join(batch)}&limit={len(batch)}"
         payload = self._transport.get_json(url)
         if not isinstance(payload, dict) or payload.get("status-code", 200) != 200:
@@ -98,6 +126,15 @@ class EpssPrediction:
     def predict(
         self, cve_ids: Collection[str]
     ) -> tuple[SourceStatus, dict[str, EpssScore], frozenset[str]]:
+        """Fetch EPSS scores for the given CVEs.
+
+        Args:
+            cve_ids: CVEs of the relevant findings.
+
+        Returns:
+            The status (never degraded: EPSS is optional), the scores found, and
+            the CVEs checked. A checked CVE without a score has none at FIRST.
+        """
         fetched: dict[str, Fetched] = {}
         pending: list[str] = []
         for cve in sorted(cve_ids):
@@ -119,6 +156,7 @@ class EpssPrediction:
 
     @staticmethod
     def _status(fetched: dict[str, Fetched], scores: dict[str, EpssScore]) -> SourceStatus:
+        """Combine per-CVE fetches into one status with counts and model dates."""
         state = combine_states(f.state for f in fetched.values())
         checked = sum(f.ok for f in fetched.values())
         noun = "CVE" if checked == 1 else "CVEs"

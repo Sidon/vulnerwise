@@ -1,4 +1,11 @@
-"""Full JSON report (includes grouped findings and those the Markdown does not detail)."""
+"""JSON report: the complete, machine-readable result.
+
+It carries everything the Markdown summarises or truncates: every finding with its
+details, the grouped findings of unresolved dependencies, every source state and
+the remediation plan. Machine values are lowercase identifiers taken from enum
+names; fields named ``label`` hold English display text and may change wording.
+The layout is versioned by `SCHEMA_VERSION`.
+"""
 
 from __future__ import annotations
 
@@ -18,10 +25,12 @@ SCHEMA_VERSION = "1"
 
 
 def _dt(value: datetime | None) -> str | None:
+    """ISO 8601 timestamp, or None."""
     return value.isoformat() if value else None
 
 
 def _package(p: Package) -> dict[str, Any]:
+    """Serialise a dependency."""
     return {
         "name": p.name,
         "spec": p.version.spec,
@@ -34,10 +43,12 @@ def _package(p: Package) -> dict[str, Any]:
 
 
 def _cvss(c: CvssScore) -> dict[str, Any]:
+    """Serialise a CVSS score."""
     return {"version": c.version, "vector": c.vector, "score": c.score, "source": c.source}
 
 
 def _finding(f: Finding) -> dict[str, Any]:
+    """Serialise a finding with its risk, KEV, EPSS, usage and provenance."""
     v, risk = f.vulnerability, f.risk
     return {
         "package": _package(f.package),
@@ -83,6 +94,7 @@ def _finding(f: Finding) -> dict[str, Any]:
 
 
 def _source(s: SourceStatus) -> dict[str, Any]:
+    """Serialise a source state, including whether it degrades the report."""
     return {
         "name": s.name,
         "state": s.state.name.lower(),
@@ -96,6 +108,14 @@ def _source(s: SourceStatus) -> dict[str, Any]:
 
 
 def to_dict(report: AuditReport) -> dict[str, Any]:
+    """Convert a report into JSON-serialisable data.
+
+    Args:
+        report: The audit result.
+
+    Returns:
+        The document described in ``reference/report.md``.
+    """
     return {
         "schema_version": SCHEMA_VERSION,
         "tool": {"name": "vulnerwise", "version": __version__},
@@ -162,7 +182,10 @@ def to_dict(report: AuditReport) -> dict[str, Any]:
 
 
 class JsonReportWriter:
+    """Renders the complete report as indented JSON (``--format json``)."""
+
     format = "json"
 
     def render(self, report: AuditReport) -> str:
+        """Render `to_dict` as UTF-8 JSON, indented, ending with a newline."""
         return json.dumps(to_dict(report), ensure_ascii=False, indent=2) + "\n"
