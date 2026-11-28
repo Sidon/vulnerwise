@@ -49,7 +49,7 @@ Machine-readable values are lowercase identifiers. Fields named `label` or `*_la
 | `overall_risk` | `critical`, `high`, `medium`, `low`, `indeterminate`, `none` |
 | `degraded` | `true` if a required source failed |
 | `counts` | `packages`, `findings`, `affected`, `unresolved_packages`, `not_affected` |
-| `packages[]` | `name`, `spec`, `pin` (`pinned`/`floating`/`unknown`), `version`, `direct`, `group`, `evidence` |
+| `packages[]` | `name`, `ecosystem` (OSV name, e.g. `PyPI`), `spec`, `pin` (`pinned`/`floating`/`unknown`), `version`, `direct`, `group`, `evidence` |
 | `findings[]` | `package`, `id`, `aliases`, `cves`, `summary`, `status` (`affected`/`indeterminate`), `reason`, `fixed_version`, `cvss[]`, `risk` (`level`, `label`, `reasons`, `cvss`), `kev` (`listed`/`not_listed`/`unknown`), `epss` (`cve`, `score`, `percentile`, `date`, or `null`), `epss_checked` (`true` when EPSS was queried for every CVE of the finding), `usage` (`probable`/`not_found`/`unknown`), `usage_evidence`, `references`, `sources[]` (`name`, `url`, `retrieved_at`, `from_cache`) |
 | `unresolved[]` | `package`, `reason`, `max_cvss`, `kev_count`, `suggested_floor` and the full list of `findings` |
 | `remediation` | `upgrades[]` (`package`, `current`, `target`, `direct`, `fixes`, `without_fix`) and `commands` (`pip`, `poetry`, `uv`) |

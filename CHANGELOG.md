@@ -6,6 +6,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- JSON report: `packages[].ecosystem` (the OSV ecosystem name, `PyPI` for now). Packages, queries and advisories carry their ecosystem, so same-named packages of two ecosystems are never mixed.
 - Native install in GitHub Copilot CLI (`copilot plugin marketplace add Sidon/vulnerwise`) and Google Antigravity (`agy plugin install`), through an [Agent Plugins](https://agent-plugins.org) 1.0 manifest at `plugins/vulnerwise/plugin.json`.
 
 ## [0.1.0] - 2026-11-28

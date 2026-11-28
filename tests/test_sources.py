@@ -18,7 +18,7 @@ from vulnerwise.adapters.sources.nvd import NvdSeverity, parse_nvd
 from vulnerwise.adapters.sources.osv import OSV_API, OsvSource, parse_osv
 from vulnerwise.adapters.sources.pip_audit import PipAuditSource, parse_pip_audit
 from vulnerwise.application import AuditProject
-from vulnerwise.domain import AffectedRange, Package, RiskLevel, Status, Version
+from vulnerwise.domain import AffectedRange, Ecosystem, Package, RiskLevel, Status, Version
 from vulnerwise.domain.report import SourceState
 from vulnerwise.ports import ManifestKind, ManifestResult, Query
 
@@ -184,6 +184,14 @@ def test_osv_request_body(tmp_path: Path) -> None:
         {"package": {"name": "django", "ecosystem": "PyPI"}},
         {"package": {"name": "pyyaml", "ecosystem": "PyPI"}, "version": "5.3"},
     ]
+
+
+def test_osv_pypi_cache_keys_unchanged_and_records_tagged(tmp_path: Path) -> None:
+    # v0.1 caches stay valid: PyPI query keys carry no ecosystem prefix.
+    assert OsvSource._qkey(Query("pyyaml", "5.3")) == "osv:query:pyyaml:5.3"
+    assert OsvSource._qkey(Query("django")) == "osv:query:django:*"
+    res = OsvSource(osv_transport(), fetcher(tmp_path, Clock())).query([Query("pyyaml", "5.3")])
+    assert {v.ecosystem for v in res.vulnerabilities} == {Ecosystem.PYPI}
 
 
 def test_osv_pagination(tmp_path: Path) -> None:

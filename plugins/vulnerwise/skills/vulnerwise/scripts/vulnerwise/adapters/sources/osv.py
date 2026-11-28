@@ -28,6 +28,7 @@ from packaging.utils import canonicalize_name
 from vulnerwise.adapters.infra.cache import CachedFetcher, Fetched, combine_states, oldest
 from vulnerwise.adapters.infra.http import NetworkError, Transport
 from vulnerwise.domain.cvss import base_score_v3, vector_version
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.report import SourceState, SourceStatus
 from vulnerwise.domain.vulnerability import AffectedRange, CvssScore, SourceRef, Vulnerability
 from vulnerwise.ports.vulnerability_source import Query, SourceResult
@@ -81,18 +82,24 @@ def _cvss(entries: Sequence[dict[str, Any]], label: str) -> list[CvssScore]:
 
 
 def parse_osv(
-    record: dict[str, Any], package: str, retrieved_at: datetime, from_cache: bool = False
+    record: dict[str, Any],
+    package: str,
+    retrieved_at: datetime,
+    from_cache: bool = False,
+    ecosystem: Ecosystem = Ecosystem.PYPI,
 ) -> Vulnerability:
-    """Convert an OSV record into a `Vulnerability` for one PyPI package.
+    """Convert an OSV record into a `Vulnerability` for one package.
 
     A record can cover several packages and ecosystems; only the ``affected`` entries
-    for `package` on PyPI are read, while record-level CVSS applies to all of them.
+    for `package` in `ecosystem` are read, while record-level CVSS applies to all of
+    them.
 
     Args:
         record: The JSON record from ``/v1/vulns/{id}``.
         package: Normalised name of the package being audited.
         retrieved_at: Original fetch time (kept when the record comes from cache).
         from_cache: True when this run served the record from the cache.
+        ecosystem: Ecosystem of `package`, as OSV names it.
 
     Returns:
         The vulnerability, with provenance pointing to the record on osv.dev.
@@ -104,7 +111,7 @@ def parse_osv(
     cvss = _cvss(record.get("severity", []), label)
     for aff in record.get("affected", []):
         pkg = aff.get("package", {})
-        if pkg.get("ecosystem") != "PyPI" or canonicalize_name(pkg.get("name", "")) != package:
+        if pkg.get("ecosystem") != ecosystem.value or _name(pkg, ecosystem) != package:
             continue
         ranges.extend(_ranges(aff))
         versions.update(str(v) for v in aff.get("versions", []))
@@ -120,12 +127,19 @@ def parse_osv(
         references=tuple(str(r["url"]) for r in record.get("references", []) if "url" in r),
         sources=(SourceRef(NAME, f"{OSV_WEB}/{vid}", retrieved_at, from_cache),),
         withdrawn="withdrawn" in record,
+        ecosystem=ecosystem,
     )
+
+
+def _name(pkg: dict[str, Any], ecosystem: Ecosystem) -> str:
+    """Package name of an ``affected`` entry, normalised as `Package` normalises it."""
+    name = str(pkg.get("name", ""))
+    return canonicalize_name(name) if ecosystem is Ecosystem.PYPI else name
 
 
 def _osv_query(q: Query, page_token: str | None = None) -> dict[str, Any]:
     """Build one querybatch entry; without a version OSV returns every advisory."""
-    body: dict[str, Any] = {"package": {"name": q.name, "ecosystem": "PyPI"}}
+    body: dict[str, Any] = {"package": {"name": q.name, "ecosystem": q.ecosystem.value}}
     if q.version:
         body["version"] = q.version
     if page_token:
@@ -219,8 +233,13 @@ class OsvSource:
 
     @staticmethod
     def _qkey(q: Query) -> str:
-        """Cache key of a query; ``*`` stands for "every version"."""
-        return f"osv:query:{q.name}:{q.version or '*'}"
+        """Cache key of a query; ``*`` stands for "every version".
+
+        PyPI keys keep their v0.1 form, so existing caches stay valid; other
+        ecosystems are prefixed, since a name can exist in several.
+        """
+        prefix = "" if q.ecosystem is Ecosystem.PYPI else f"{q.ecosystem.value}:"
+        return f"osv:query:{prefix}{q.name}:{q.version or '*'}"
 
     # -- step 2: full records --------------------------------------------------
 
@@ -282,7 +301,11 @@ class OsvSource:
         """Build the vulnerability for one query from its record, or a stub without it."""
         if fetched.ok and isinstance(fetched.value, dict) and fetched.stored_at is not None:
             return parse_osv(
-                fetched.value, q.name, fetched.stored_at, fetched.state is not SourceState.OK
+                fetched.value,
+                q.name,
+                fetched.stored_at,
+                fetched.state is not SourceState.OK,
+                q.ecosystem,
             )
         # No details: the per-version query already says that this version is affected.
         return Vulnerability(
@@ -290,4 +313,5 @@ class OsvSource:
             package=q.name,
             summary="details unavailable (OSV query failed)",
             versions=frozenset({q.version}) if q.version else frozenset(),
+            ecosystem=q.ecosystem,
         )

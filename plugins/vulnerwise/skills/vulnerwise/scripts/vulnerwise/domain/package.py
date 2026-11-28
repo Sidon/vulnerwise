@@ -16,6 +16,8 @@ from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion
 from packaging.version import Version as PkgVersion
 
+from vulnerwise.domain.ecosystem import Ecosystem
+
 
 class PinKind(enum.Enum):
     """How precisely a dependency's version is known.
@@ -124,7 +126,7 @@ class Version:
 class Package:
     """A dependency found in the project, with the evidence of where it was read.
 
-    The name is normalised with PEP 503 rules on creation (``PyYAML`` becomes
+    A PyPI name is normalised with PEP 503 rules on creation (``PyYAML`` becomes
     ``pyyaml``), so packages from different manifests compare equal.
 
     Attributes:
@@ -137,6 +139,8 @@ class Package:
         extras: Requested extras, e.g. ``{"security"}``.
         group: Dependency group (``"dev"``, ``"optional:docs"``); None for the main
             dependencies.
+        ecosystem: Where the package is published; names are only compared within
+            one ecosystem.
     """
 
     name: str
@@ -146,9 +150,11 @@ class Package:
     line: int | None = None
     extras: frozenset[str] = field(default_factory=frozenset)
     group: str | None = None  # e.g. "dev", "optional:docs"; None = main
+    ecosystem: Ecosystem = Ecosystem.PYPI
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "name", canonicalize_name(self.name))
+        if self.ecosystem is Ecosystem.PYPI:
+            object.__setattr__(self, "name", canonicalize_name(self.name))
 
     @property
     def evidence(self) -> str:

@@ -194,7 +194,7 @@ KEV, EPSS and NVD are keyed by CVE and need no change.
 
 | # | Question | Recommendation |
 |---|---|---|
-| D1 | Where version logic lives | An `Ecosystem` port in `ports/` (name normalisation, version parsing and ordering, specifier to interval, pinned/floating classification). Generic interval logic stays in `domain/`. Implementations in `adapters/ecosystems/` (`pypi.py` with `packaging`; `npm.py`, `cargo.py`, `go.py` by hand, since runtime dependencies stay stdlib + `packaging`). `cli.py` builds the registry. `domain/` no longer imports `packaging`, and a test enforces it |
+| D1 | Where version logic lives | An `EcosystemRules` port in `ports/` (the `Ecosystem` enum, added in stage 9, only names the ecosystem) (name normalisation, version parsing and ordering, specifier to interval, pinned/floating classification). Generic interval logic stays in `domain/`. Implementations in `adapters/ecosystems/` (`pypi.py` with `packaging`; `npm.py`, `cargo.py`, `go.py` by hand, since runtime dependencies stay stdlib + `packaging`). `cli.py` builds the registry. `domain/` no longer imports `packaging`, and a test enforces it |
 | D2 | Range grammars (npm `\|\|`, hyphen and x-ranges; Cargo `^` by default) | Keep one interval per specifier, its convex hull, as PEP 440 does today. A hull is wider than the real set, so it can only turn "not affected" into "indeterminate", never the reverse. npm pre-release rules are ignored for the same reason |
 | D3 | Go: which file gives the versions | `go.mod` only: since Go 1.17 it lists every module in the build, direct and indirect, at the selected version (pinned). `go.sum` lists versions that are not selected, so it is not a version source. `replace` directives are applied; a local-path `replace` makes the version unknown |
 | D4 | npm without a lock | `package.json` alone gives floating ranges, so indeterminate, as with Python. `yarn.lock` and `pnpm-lock.yaml` stay in v0.3 (osv-scanner) |
@@ -202,18 +202,20 @@ KEV, EPSS and NVD are keyed by CVE and need no change.
 | D6 | Usage scan for other ecosystems | Not run; the report says "not checked" for those findings, never "not found" |
 | D7 | Examples and fixtures | One small vulnerable example per ecosystem under `examples/`, and real OSV responses recorded per ecosystem in `tests/fixtures/` |
 
-### Stage 9: ecosystem in the model (no behaviour change)
+### Stage 9: ecosystem in the model (no behaviour change) ✅
 
 - `Package`, `Query` and `Vulnerability` gain an `ecosystem` field; only PyPI exists. Alias merging and grouping key on `(ecosystem, name)`.
 - The JSON report gains an `ecosystem` field per package (additive; documented in `reference/report.md`).
 
 Done when: tests pass with only additions, and the example report is identical apart from the new JSON field.
 
-### Stage 10: the `Ecosystem` port, PyPI behind it (no behaviour change)
+Result (2026-11-28): `domain/ecosystem.py` with `Ecosystem(StrEnum)`, values named as OSV names them (`PyPI` only). The field is on `Package`, `Query` and `Vulnerability`, PyPI by default; `merge` keys on `(ecosystem, package, id)`; the application groups advisories by `(ecosystem, name)`; OSV queries and filters by the package's ecosystem, and PyPI cache keys keep their v0.1 form. The suite passed unchanged; 1 test added and 1 assertion. The example JSON report (offline, same cache) is identical to 0.1.0's apart from `packages[].ecosystem`. Still to test once a second ecosystem exists (stage 12): same name in two ecosystems is never merged or matched.
+
+### Stage 10: the `EcosystemRules` port, PyPI behind it (no behaviour change)
 
 The riskiest refactor, alone, with no new ecosystem.
 
-- 10a Port and generic intervals: `ports/ecosystem.py`; interval code from `evaluation.py` stays in `domain/` but takes versions through the port.
+- 10a Port and generic intervals: `ports/ecosystem_rules.py`; interval code from `evaluation.py` stays in `domain/` but takes versions through the port.
 - 10b `adapters/ecosystems/pypi.py`: name normalisation, PEP 440 parsing, specifier to interval, classification. `Version`, `Vulnerability.affects`/`first_fix_after`, `evaluate`, `UnresolvedPackage.suggested_floor` and `remediation` receive the ecosystem instead of importing `packaging`.
 - 10c Test: no module under `domain/` imports `packaging`.
 

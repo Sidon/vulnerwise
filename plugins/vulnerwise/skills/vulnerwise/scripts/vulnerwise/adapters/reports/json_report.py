@@ -33,6 +33,7 @@ def _package(p: Package) -> dict[str, Any]:
     """Serialise a dependency."""
     return {
         "name": p.name,
+        "ecosystem": p.ecosystem.value,
         "spec": p.version.spec,
         "pin": p.version.pin.name.lower(),
         "version": p.version.exact,

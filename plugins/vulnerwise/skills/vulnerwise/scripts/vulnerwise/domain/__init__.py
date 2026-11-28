@@ -8,6 +8,7 @@ version classification (`package`), affected/not affected/indeterminate
 
 from vulnerwise.domain.aliases import merge
 from vulnerwise.domain.cvss import Severity, base_score_v3, severity_from_score
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.evaluation import evaluate
 from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.package import Package, PinKind, Version
@@ -24,6 +25,7 @@ from vulnerwise.domain.vulnerability import (
 __all__ = [
     "AffectedRange",
     "CvssScore",
+    "Ecosystem",
     "EpssScore",
     "Finding",
     "KevStatus",

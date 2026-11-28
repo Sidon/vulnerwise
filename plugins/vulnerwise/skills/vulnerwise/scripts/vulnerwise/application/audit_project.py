@@ -25,6 +25,7 @@ from datetime import UTC, datetime
 from vulnerwise.application.resolve import resolve
 from vulnerwise.domain.aliases import merge
 from vulnerwise.domain.code_issue import CodeIssue
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.evaluation import evaluate
 from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.package import Package, PinKind
@@ -143,14 +144,21 @@ class AuditProject:
 
     def _query_sources(
         self, packages: Sequence[Package], statuses: list[SourceStatus]
-    ) -> dict[str, list[Vulnerability]]:
+    ) -> dict[tuple[Ecosystem, str], list[Vulnerability]]:
         """Query every source and merge the records by alias, grouped by package.
+
+        Packages are keyed by ``(ecosystem, name)``: the same name in two ecosystems
+        is two different packages.
 
         Pinned packages are queried at their version; others for every advisory.
         """
         queries = sorted(
             {
-                Query(p.name, p.version.exact if p.version.pin is PinKind.PINNED else None)
+                Query(
+                    p.name,
+                    p.version.exact if p.version.pin is PinKind.PINNED else None,
+                    p.ecosystem,
+                )
                 for p in packages
             }
         )
@@ -166,17 +174,17 @@ class AuditProject:
             statuses.append(result.status)
             found.extend(result.vulnerabilities)
 
-        by_pkg: dict[str, list[Vulnerability]] = defaultdict(list)
+        by_pkg: dict[tuple[Ecosystem, str], list[Vulnerability]] = defaultdict(list)
         for v in merge(found):
-            by_pkg[v.package].append(v)
+            by_pkg[(v.ecosystem, v.package)].append(v)
         return by_pkg
 
     @staticmethod
     def _evaluate(
-        packages: Sequence[Package], vulns: dict[str, list[Vulnerability]]
+        packages: Sequence[Package], vulns: dict[tuple[Ecosystem, str], list[Vulnerability]]
     ) -> list[Finding]:
-        """Evaluate every package against every advisory of its name."""
-        return [evaluate(p, v) for p in packages for v in vulns.get(p.name, [])]
+        """Evaluate every package against every advisory of its name and ecosystem."""
+        return [evaluate(p, v) for p in packages for v in vulns.get((p.ecosystem, p.name), [])]
 
     # -- enrichment ------------------------------------------------------------
 

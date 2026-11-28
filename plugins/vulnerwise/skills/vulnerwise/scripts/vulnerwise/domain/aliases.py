@@ -3,7 +3,7 @@
 OSV.dev, pip-audit and the advisory databases behind them often publish one flaw
 several times: a CVE, a GHSA and a PYSEC record that list each other as aliases.
 Reporting them separately would inflate the finding count, so records of the same
-package that share any ID are merged into one `Vulnerability`.
+package, in the same ecosystem, that share any ID are merged into one `Vulnerability`.
 
 The merge is deliberately conservative:
 
@@ -50,6 +50,7 @@ def _merge_group(group: list[Vulnerability]) -> Vulnerability:
         references=_unique(u for v in group for u in v.references),
         sources=_unique(s for v in group for s in v.sources),
         withdrawn=all(v.withdrawn for v in group),
+        ecosystem=group[0].ecosystem,
     )
 
 
@@ -58,8 +59,8 @@ def merge(vulns: Iterable[Vulnerability]) -> list[Vulnerability]:
 
     Sharing is transitive: if A lists B as an alias and B lists C, all three become
     one record even when A and C never mention each other. The grouping is a
-    union-find over `(package, id)` pairs, so the same CVE in two different packages
-    stays two findings.
+    union-find over `(ecosystem, package, id)` keys, so the same CVE in two different
+    packages, or in same-named packages of two ecosystems, stays two findings.
 
     Args:
         vulns: Records from every source, in any order. Duplicates are allowed.
@@ -83,10 +84,10 @@ def merge(vulns: Iterable[Vulnerability]) -> list[Vulnerability]:
             i = parent[i]
         return i
 
-    owner: dict[tuple[str, str], int] = {}
+    owner: dict[tuple[str, str, str], int] = {}
     for idx, v in enumerate(items):
         for i in v.all_ids:
-            key = (v.package, i)
+            key = (v.ecosystem.value, v.package, i)
             if key in owner:
                 parent[find(idx)] = find(owner[key])
             else:

@@ -130,6 +130,7 @@ def test_json_report_is_complete_and_machine_readable() -> None:
     f = data["findings"][0]
     assert f["id"] == "CVE-2020-14343" and f["kev"] == "listed" and f["status"] == "affected"
     assert f["package"]["evidence"] == "uv.lock:10"
+    assert f["package"]["ecosystem"] == "PyPI"
     [u] = data["unresolved"]
     assert u["package"]["name"] == "django" and u["suggested_floor"] == "3.2.20"
     assert u["findings"][0]["status"] == "indeterminate"
