@@ -292,11 +292,17 @@ Result (2026-11-28):
 - `examples/vulnerable-rust` (`Cargo.lock` from `cargo generate-lockfile`, no build). Real run: exit 1, Critical, 5 vulnerabilities in 4 crates (smallvec CVE-2021-25900 9.8, regex CVE-2022-24713 7.5, time CVE-2020-26235, chrono RUSTSEC-2020-0159 and RUSTSEC-2026-0543 without a fix).
 - The Python example's reports are unchanged apart from the stage 13 title. 400 tests pass.
 
-### Stage 15: Go
+### Stage 15: Go ✅
 
 - Reader: `go.mod` (`require` blocks, `// indirect`, `replace`, `exclude`), per D3.
 - Remediation: `go get <module>@v<version>` then `go mod tidy`.
 - `examples/vulnerable-go/`, docs.
+
+Result (2026-11-28):
+- `adapters/manifests/gomod.py`: `go.mod` parsed as text (blocks and single lines, quoted paths, comments). Every required module is pinned; `// indirect` (also `// indirect; note`) marks transitive ones. `replace` is applied: by another module, that module and version are audited (group `replace`); by a local directory, the version is unknown; a version-specific replace applies only to that version. A version removed by `exclude` is unknown. A `go` directive before 1.17, or none, adds a warning (the file may omit indirect modules). `go.sum`, `go.work` and the standard library are not read (limitations).
+- go commands: one `go get module@vX.Y.Z ...` then `go mod tidy`; a replaced module gets a note to raise its `replace` directive.
+- `examples/vulnerable-go` (`go.mod` and `go.sum` from `go mod tidy`, no build). Real run: exit 1, High, 10 vulnerabilities in 4 modules (golang.org/x/text 4 advisories, gin 3, x/sys 2, jwt-go CVE-2020-26160 without a fix), 16 modules (4 direct).
+- Mutation checks on indirect comments, version-specific replace and exclude are caught by the tests. 407 tests pass.
 
 ### Stage 16: CycloneDX SBOM
 

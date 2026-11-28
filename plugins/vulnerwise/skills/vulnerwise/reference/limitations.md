@@ -2,7 +2,7 @@
 
 ## Coverage
 
-- PyPI, npm and crates.io (Cargo). Go and CycloneDX SBOMs are planned. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
+- PyPI, npm, crates.io (Cargo) and Go modules. CycloneDX SBOMs are planned. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
 - Packages from git, a local path, a URL or an editable install have an unknown version: the declared number does not guarantee a match with a published release.
 - Without a lock file or `pip freeze`, there are no transitive dependencies: only the declared ones are audited.
 - `setup.py` is read statically; lists computed at runtime are not read (a warning says so). Neither is `pyproject.toml` with `dynamic = ["dependencies"]`.
@@ -25,6 +25,13 @@
 - A `workspace = true` dependency in a member is read with an unknown version (the version lives in the root `Cargo.toml`); when the root lock pins the crate, the lock's version is what counts.
 - Cargo's pre-release rules are not applied to requirements, which can only add indeterminate results.
 - Rust's `target/` build directory is skipped because Cargo tags it with `CACHEDIR.TAG`; so is any directory tagged that way.
+
+### Go
+
+- `go.mod` is read on its own: since Go 1.17 it lists every module in the build at the selected version. A `go.mod` declaring an older `go` version (or none) may omit indirect modules, and the report warns about it. `go.sum` is not read, since it also lists versions that were not selected.
+- `replace` directives are applied: a module replaced by another is audited as the replacement at its version; one replaced by a local directory has an unknown version, so its advisories are indeterminate. A required version removed by `exclude` is unknown too, since the go command builds a different one.
+- Workspaces (`go.work`) are not read; each module's `go.mod` is audited on its own.
+- The Go standard library (`stdlib` and `toolchain` advisories) is not evaluated: the `go` and `toolchain` directives give a minimum, not the toolchain that builds the binary. Use `govulncheck` for that, and for whether vulnerable symbols are actually called.
 
 ## Evaluation
 
