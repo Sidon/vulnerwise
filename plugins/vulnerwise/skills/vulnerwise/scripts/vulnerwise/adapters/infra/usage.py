@@ -93,6 +93,40 @@ def _venv_site_packages(root: Path) -> list[Path]:
     return found
 
 
+def _record_module(entry: str) -> str | None:
+    """Return the top-level module a ``RECORD`` entry installs, or None.
+
+    ``pkg/__init__.py`` gives ``pkg`` and ``mod.py`` gives ``mod``. Metadata
+    (``*.dist-info``), data (``*.data``) and dotted directory names are not modules.
+    """
+    first = entry.split(",", 1)[0].split("/", 1)[0]
+    if first.endswith(".py"):
+        return first[:-3]
+    if first and not first.endswith((".dist-info", ".data")) and "." not in first:
+        return first
+    return None
+
+
+def _dist_modules(info: Path) -> set[str]:
+    """Read the top-level modules of one ``*.dist-info`` directory.
+
+    ``top_level.txt`` is preferred; ``RECORD`` is the fallback for wheels that do
+    not ship it. ``__pycache__`` is never a module.
+
+    Raises:
+        OSError: When the metadata file exists but cannot be read.
+    """
+    top = info / "top_level.txt"
+    record = info / "RECORD"
+    names: set[str] = set()
+    if top.is_file():
+        names = {n.strip() for n in top.read_text().splitlines() if n.strip()}
+    elif record.is_file():
+        names = {m for line in record.read_text().splitlines() if (m := _record_module(line))}
+    names.discard("__pycache__")
+    return names
+
+
 def venv_import_names(root: Path) -> dict[str, set[str]]:
     """Read which top-level modules each installed distribution provides.
 
@@ -107,26 +141,10 @@ def venv_import_names(root: Path) -> dict[str, set[str]]:
     for site in _venv_site_packages(root):
         for info in site.glob("*.dist-info"):
             dist = canonicalize_name(info.name[: -len(".dist-info")].rsplit("-", 1)[0])
-            names: set[str] = set()
-            top = info / "top_level.txt"
-            record = info / "RECORD"
             try:
-                if top.is_file():
-                    names = {n.strip() for n in top.read_text().splitlines() if n.strip()}
-                elif record.is_file():
-                    for line in record.read_text().splitlines():
-                        first = line.split(",", 1)[0].split("/", 1)[0]
-                        if first.endswith(".py"):
-                            names.add(first[:-3])
-                        elif (
-                            first
-                            and not first.endswith((".dist-info", ".data"))
-                            and "." not in first
-                        ):
-                            names.add(first)
+                names = _dist_modules(info)
             except OSError:
                 continue
-            names.discard("__pycache__")
             if names:
                 out.setdefault(dist, set()).update(names)
     return out
@@ -244,24 +262,18 @@ class ImportScanner:
                 break
             files += 1
             try:
-                if path.stat().st_size > MAX_BYTES:
-                    continue
-                tree = ast.parse(path.read_bytes(), filename=str(path))
+                tree = _parse(path)
             except (OSError, SyntaxError, ValueError):
                 errors += 1
                 continue
-            rel = path.relative_to(self._root).as_posix()
-            for module, line in _imports(tree):
-                for name, candidates in wanted.items():
-                    if len(evidence[name]) < MAX_EVIDENCE and any(
-                        _matches(module, c) for c in candidates
-                    ):
-                        ref = f"{rel}:{line}"
-                        if ref not in evidence[name]:
-                            evidence[name].append(ref)
+            if tree is not None:
+                _collect(tree, path.relative_to(self._root).as_posix(), wanted, evidence)
+        return self._status(files, errors, truncated, bool(venv_map)), evidence
 
+    def _status(self, files: int, errors: int, truncated: bool, from_venv: bool) -> SourceStatus:
+        """Build the scan status: OK, or PARTIAL when the file limit was reached."""
         detail = f"{files} {'.py file analyzed' if files == 1 else '.py files analyzed'}"
-        if venv_map:
+        if from_venv:
             detail += "; module names read from the project virtualenv"
         if errors:
             detail += f"; {errors} not analyzed (syntax/read error)"
@@ -269,5 +281,31 @@ class ImportScanner:
         if truncated:
             state = SourceState.PARTIAL
             detail += f"; limit of {self._max_files} files reached"
-        status = SourceStatus(NAME, state, detail, required=False)
-        return status, evidence
+        return SourceStatus(NAME, state, detail, required=False)
+
+
+def _parse(path: Path) -> ast.AST | None:
+    """Parse a file without running it; None for a file above `MAX_BYTES`.
+
+    Raises:
+        OSError: The file cannot be read.
+        SyntaxError: The file is not valid Python.
+        ValueError: The source contains null bytes.
+    """
+    if path.stat().st_size > MAX_BYTES:
+        return None
+    return ast.parse(path.read_bytes(), filename=str(path))
+
+
+def _collect(
+    tree: ast.AST, rel: str, wanted: dict[str, set[str]], evidence: dict[str, list[str]]
+) -> None:
+    """Add this file's matching imports to `evidence`, at most `MAX_EVIDENCE` per package."""
+    for module, line in _imports(tree):
+        ref = f"{rel}:{line}"
+        for name, candidates in wanted.items():
+            found = evidence[name]
+            if len(found) >= MAX_EVIDENCE or ref in found:
+                continue
+            if any(_matches(module, c) for c in candidates):
+                found.append(ref)

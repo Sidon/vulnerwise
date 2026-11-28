@@ -27,7 +27,7 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 8b (universal install) | Done: tested in Codex CLI and Copilot CLI |
 | Stage 6 (release) | Done 2026-11-28: public repo, v0.1.0 released |
 | Stage 8c (native packages) | Done 2026-11-28: Copilot and Antigravity |
-| Tests | 212 pass (including 11 doctests) |
+| Tests | 215 pass (including 11 doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
 Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
@@ -35,8 +35,8 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 1. ~~Stage 8b~~ ✅ universal install for other agents.
 2. ~~Stage 6~~ ✅ first public release, v0.1.0 on 2026-11-28.
 3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
-4. **Pending**: SonarLint complexity refactor (next), before v0.2 at the latest.
-5. **v0.2**: more ecosystems (npm, Cargo, Go, SBOM), then **v0.3**.
+4. ~~Pending~~ ✅ SonarLint complexity refactor.
+5. **v0.2** (next): more ecosystems (npm, Cargo, Go, SBOM), then **v0.3**.
 
 ## v0.1: Python, publish-ready
 
@@ -172,7 +172,7 @@ Blocks to portability: `${CLAUDE_SKILL_DIR}` exists only in Claude Code (the sta
 
 ## Pending
 
-- **Refactor for SonarLint cognitive complexity** (noted 2026-11-26, at the user's request). SonarLint flags `venv_import_names` and `ImportScanner.scan` in `adapters/infra/usage.py` above the limit of 15. Split them into smaller helpers (e.g. reading `top_level.txt` vs `RECORD`; matching one file's imports) in a commit of its own, with no behaviour change: the test suite stays unchanged and green. Check the other modules SonarLint reports at the same time. Not tied to a stage; do it before v0.2 at the latest.
+- ~~**Refactor for SonarLint cognitive complexity**~~ ✅ (2026-11-28). `venv_import_names` and `ImportScanner.scan` in `adapters/infra/usage.py` were split into `_record_module`, `_dist_modules`, `_parse`, `_collect` and `ImportScanner._status`. Characterization tests were written first and passed on the old code (RECORD filtering, top_level.txt over RECORD, the Windows layout, the 5-location cap and de-duplication, files above 1 MB, the exact status detail). The JSON report on `examples/vulnerable-project` (offline, same cache) is identical before and after.
 
 ## v0.2: more ecosystems (outline)
 

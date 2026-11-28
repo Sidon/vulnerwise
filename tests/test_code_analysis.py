@@ -60,6 +60,59 @@ def test_venv_metadata_overrides_heuristics(tmp_path: Path) -> None:
     assert candidate_modules("Foo-Bar", names) == {"fb"}
 
 
+def test_venv_metadata_edge_cases(tmp_path: Path) -> None:
+    # Characterization: top_level.txt wins over RECORD; RECORD skips metadata, data
+    # dirs, dotted names and __pycache__; the Windows layout is read too.
+    site = tmp_path / ".venv" / "lib" / "python3.12" / "site-packages"
+    _dist_info(site, "both", top="fromtop\n\n", record="fromrecord/__init__.py,,\n")
+    _dist_info(
+        site,
+        "rec",
+        record=(
+            "real/__init__.py,,\n"
+            "rec-1.0.data/scripts/x,,\n"
+            "rec-1.0.dist-info/METADATA,,\n"
+            "dotted.name/x.py,,\n"
+            "__pycache__/m.pyc,,\n"
+            "\n"
+        ),
+    )
+    _dist_info(site, "empty", record="empty-1.0.dist-info/RECORD,,\n")
+    _dist_info(tmp_path / "env" / "Lib" / "site-packages", "WinPkg", top="win\n")
+    names = venv_import_names(tmp_path)
+    assert names == {"both": {"fromtop"}, "rec": {"real"}, "winpkg": {"win"}}
+
+
+def test_import_scanner_limits_and_detail(tmp_path: Path) -> None:
+    # Characterization: at most 5 unique locations per package; a file above 1 MB is
+    # counted but not parsed and not reported as an error; the detail text is exact.
+    (tmp_path / "many.py").write_text("".join(f"import yaml  # {n}\n" for n in range(7)))
+    (tmp_path / "dup.py").write_text("import yaml, yaml.constructor\n")
+    (tmp_path / "huge.py").write_text("import requests\n" + "#" * 1_000_001)
+    status, ev = ImportScanner(tmp_path).scan({"pyyaml", "requests"})
+    assert ev["pyyaml"] == ["dup.py:1", "many.py:1", "many.py:2", "many.py:3", "many.py:4"]
+    assert ev["requests"] == []
+    assert status.detail == "3 .py files analyzed"
+    assert status.state is SourceState.OK
+
+    one = tmp_path / "one"
+    one.mkdir()
+    (one / "a.py").write_text("import yaml\n")
+    site = one / ".venv" / "lib" / "python3.12" / "site-packages"
+    _dist_info(site, "PyYAML", top="yaml\n")
+    status, ev = ImportScanner(one, max_files=1).scan({"pyyaml"})
+    assert ev["pyyaml"] == ["a.py:1"]
+    assert status.detail == "1 .py file analyzed; module names read from the project virtualenv"
+    assert status.state is SourceState.OK
+
+
+def test_import_scanner_partial_detail(project: Path) -> None:
+    status, _ = ImportScanner(project, max_files=2).scan({"pyyaml"})
+    assert status.detail == (
+        "2 .py files analyzed; 1 not analyzed (syntax/read error); limit of 2 files reached"
+    )
+
+
 # --- import scanning ---------------------------------------------------------
 
 
