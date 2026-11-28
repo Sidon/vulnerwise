@@ -1,16 +1,21 @@
-"""SKILL.md must follow the open Agent Skills format, so other agents can load it.
+"""The skill and plugin manifests must follow the open formats other agents read.
 
-The rules mirror the official ``skills-ref`` validator (agentskills.io): only the
-six standard fields, ``name`` matching the folder, and the length limits.
+SKILL.md rules mirror the official ``skills-ref`` validator (agentskills.io): only
+the six standard fields, ``name`` matching the folder, and the length limits. The
+root ``plugin.json`` follows Agent Plugins 1.0 (agent-plugins.org) and must agree
+with the Claude Code manifest.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from pathlib import Path
 
 import pytest
+
+import vulnerwise
 
 SKILL_DIR = Path(__file__).resolve().parents[1] / "plugins" / "vulnerwise" / "skills" / "vulnerwise"
 SKILL_MD = SKILL_DIR / "SKILL.md"
@@ -82,3 +87,38 @@ def test_relative_links_exist() -> None:
 def test_skill_md_is_short() -> None:
     # The standard recommends keeping SKILL.md under 500 lines.
     assert len(SKILL_MD.read_text(encoding="utf-8").splitlines()) < 500
+
+
+PLUGIN_DIR = SKILL_DIR.parents[1]
+AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+AGENT_PLUGINS_FIELDS = {
+    "$schema",
+    "name",
+    "version",
+    "description",
+    "author",
+    "homepage",
+    "repository",
+    "license",
+    "keywords",
+    "extensions",
+}
+
+
+def test_agent_plugins_manifest_follows_the_standard() -> None:
+    # Copilot and Antigravity read plugin.json at the plugin root (Agent Plugins 1.0).
+    manifest = json.loads((PLUGIN_DIR / "plugin.json").read_text(encoding="utf-8"))
+    assert manifest["$schema"] == AGENT_PLUGINS_SCHEMA
+    assert set(manifest) <= AGENT_PLUGINS_FIELDS, sorted(set(manifest) - AGENT_PLUGINS_FIELDS)
+    assert re.fullmatch(r"[a-z0-9]+([-.][a-z0-9]+)*", manifest["name"])
+    assert set(manifest.get("author", {})) <= {"name", "email", "url"}
+    assert (PLUGIN_DIR / "skills" / SKILL_DIR.name / "SKILL.md").is_file()
+
+
+def test_plugin_manifests_agree() -> None:
+    # One release, one version: the Claude and Agent Plugins manifests must not drift.
+    claude = json.loads((PLUGIN_DIR / ".claude-plugin" / "plugin.json").read_text("utf-8"))
+    neutral = json.loads((PLUGIN_DIR / "plugin.json").read_text("utf-8"))
+    for key in ("name", "version", "description", "author", "license", "keywords"):
+        assert claude.get(key) == neutral.get(key), key
+    assert neutral["version"] == vulnerwise.__version__

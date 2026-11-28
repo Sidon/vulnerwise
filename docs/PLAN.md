@@ -26,15 +26,16 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 8a (agent-neutral SKILL.md) | Done |
 | Stage 8b (universal install) | Done: tested in Codex CLI and Copilot CLI |
 | Stage 6 (release) | Done 2026-11-28: public repo, v0.1.0 released |
-| Tests | 210 pass (including 11 doctests) |
+| Stage 8c (native packages) | Done 2026-11-28: Copilot and Antigravity |
+| Tests | 212 pass (including 11 doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
 Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
 
 1. ~~Stage 8b~~ ✅ universal install for other agents.
 2. ~~Stage 6~~ ✅ first public release, v0.1.0 on 2026-11-28.
-3. **Stage 8c**: native packages for Copilot, Cursor and Gemini/Antigravity (next).
-4. **Pending**: SonarLint complexity refactor, before v0.2 at the latest.
+3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
+4. **Pending**: SonarLint complexity refactor (next), before v0.2 at the latest.
 5. **v0.2**: more ecosystems (npm, Cargo, Go, SBOM), then **v0.3**.
 
 ## v0.1: Python, publish-ready
@@ -162,7 +163,12 @@ Blocks to portability: `${CLAUDE_SKILL_DIR}` exists only in Claude Code (the sta
   Done when: Codex and Copilot both produce an answer from the report on the example project, and both READMEs say how to install in other agents.
 
   Result (2026-11-26): `npx skills add git@github.com:Sidon/vulnerwise.git -s vulnerwise -a codex github-copilot --copy -y` worked with the private repo over SSH and installed into `.agents/skills/vulnerwise` (shared by both agents). Codex CLI (`codex exec`, model `gpt-5.6-terra`, workspace-write sandbox with network) and Copilot CLI (`copilot -p --allow-all-tools`) each loaded the skill, replaced `<skill-dir>` with the absolute path, ran the CLI through `uv` and answered from the report: Critical, 166 findings, Pillow CVE-2023-4863 in KEV with EPSS p99, sources dated, NVD partial. Codex first tried `python3` without `packaging` and fell back to `uv` as `SKILL.md` says. "Other agents" section added to both READMEs.
-- 8c (after stage 6) Native packages where the format can be verified with an installed CLI: Copilot plugin, Gemini/Antigravity extension, Cursor plugin. Installed locally on 2026-11-26: `codex`, `gemini`, `copilot`, `cursor`, `agy`/`antigravity`.
+- 8c ✅ (2026-11-28) Native packages, only where an installed CLI could verify the format:
+  - **One neutral manifest instead of one per agent.** `plugins/vulnerwise/plugin.json` follows Agent Plugins 1.0 (agent-plugins.org: root `plugin.json`, closed field set, `$schema` fixed, skills in `skills/<name>/SKILL.md`). `agy plugin validate --strict` passes. `claude plugin validate` still passes; Claude Code reads `.claude-plugin/plugin.json`. A test keeps the two manifests in sync.
+  - **Copilot CLI:** `copilot plugin marketplace add Sidon/vulnerwise` + `copilot plugin install vulnerwise@vulnerwise` read the existing Claude marketplace and installed 0.1.0 (isolated `COPILOT_HOME`). A `copilot -p` run used the installed skill and answered from the report. The direct form `Sidon/vulnerwise:plugins/vulnerwise` also works but Copilot marks it deprecated.
+  - **Antigravity:** `agy plugin install https://github.com/Sidon/vulnerwise/tree/main/plugins/vulnerwise` installed the skill (isolated `HOME`). `agy` cannot parse the Claude `marketplace.json` (string `source`), so there is no marketplace form. A full run was not done: it needs the user's account and `--dangerously-skip-permissions`, which this session may not use; left for the user.
+  - **Gemini CLI:** no longer installed; replaced by Antigravity, which reads `.gemini-plugin/` too. No separate `gemini-extension.json`.
+  - **Cursor:** no agent CLI installed (only the editor), so a `.cursor-plugin/` package cannot be verified. Cursor reads `.agents/skills`, which `npx skills add` covers.
 
 ## Pending
 

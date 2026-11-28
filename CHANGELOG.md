@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Native install in GitHub Copilot CLI (`copilot plugin marketplace add Sidon/vulnerwise`) and Google Antigravity (`agy plugin install`), through an [Agent Plugins](https://agent-plugins.org) 1.0 manifest at `plugins/vulnerwise/plugin.json`.
+
 ## [0.1.0] - 2026-11-28
 
 First release. Python projects only.
@@ -20,4 +26,5 @@ First release. Python projects only.
 - Markdown reports in English (default) and Portuguese (`--lang pt-BR`), and a JSON report.
 - The NVD attribution notice required by its terms of use, printed whenever NVD was consulted.
 
+[Unreleased]: https://github.com/Sidon/vulnerwise/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/Sidon/vulnerwise/releases/tag/v0.1.0

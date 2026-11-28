@@ -48,7 +48,20 @@ Claude runs the CLI, reads the full report, and replies with the risk summary, t
 
 ## Other agents
 
-The skill follows the open [Agent Skills](https://agentskills.io) format, so agents other than Claude Code that read `SKILL.md` can use it too. Install it with [`skills`](https://github.com/vercel-labs/skills):
+The plugin also installs natively in GitHub Copilot CLI, with the same marketplace as Claude Code:
+
+```bash
+copilot plugin marketplace add Sidon/vulnerwise
+copilot plugin install vulnerwise@vulnerwise
+```
+
+In Google Antigravity:
+
+```bash
+agy plugin install https://github.com/Sidon/vulnerwise/tree/main/plugins/vulnerwise
+```
+
+`plugins/vulnerwise/plugin.json` follows the open [Agent Plugins](https://agent-plugins.org) format, and the skill follows [Agent Skills](https://agentskills.io), so any agent that reads `SKILL.md` can use it. For Codex, Cursor and others, install the skill with [`skills`](https://github.com/vercel-labs/skills):
 
 ```bash
 npx skills add Sidon/vulnerwise                            # this project, for the agents it detects
@@ -60,11 +73,12 @@ Or copy the folder `plugins/vulnerwise/skills/vulnerwise` by hand, keeping its `
 
 Then ask as you would in Claude Code. The agent needs permission to run shell commands and network access to the sources (or use `--offline` with a warm cache).
 
-| Agent | State |
-|---|---|
-| OpenAI Codex CLI | Tested 2026-11-26: loads the skill, runs the CLI, answers from the report |
-| GitHub Copilot CLI | Tested 2026-11-26: same |
-| Cursor, Gemini CLI, Antigravity | Not tested yet. They read the same format; native packages are planned |
+| Agent | Install | State |
+|---|---|---|
+| GitHub Copilot CLI | plugin (marketplace) or `npx skills` | Tested 2026-11-28: installs, loads the skill, runs the CLI, answers from the report |
+| OpenAI Codex CLI | `npx skills` or copy | Tested 2026-11-26: same |
+| Google Antigravity | plugin | Install tested 2026-11-28; a full run not yet |
+| Cursor | `npx skills` or copy | Not tested yet (reads `.agents/skills`) |
 
 ## Use the CLI directly
 

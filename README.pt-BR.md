@@ -50,7 +50,20 @@ Para receber o relatório Markdown em português, peça explicitamente; a CLI us
 
 ## Outros agentes
 
-A skill segue o formato aberto [Agent Skills](https://agentskills.io), então outros agentes que leem `SKILL.md`, além do Claude Code, também podem usá-la. Instale com o [`skills`](https://github.com/vercel-labs/skills):
+O plugin também instala de forma nativa no GitHub Copilot CLI, com o mesmo marketplace do Claude Code:
+
+```bash
+copilot plugin marketplace add Sidon/vulnerwise
+copilot plugin install vulnerwise@vulnerwise
+```
+
+No Google Antigravity:
+
+```bash
+agy plugin install https://github.com/Sidon/vulnerwise/tree/main/plugins/vulnerwise
+```
+
+O `plugins/vulnerwise/plugin.json` segue o formato aberto [Agent Plugins](https://agent-plugins.org), e a skill segue o [Agent Skills](https://agentskills.io), então qualquer agente que lê `SKILL.md` pode usá-la. No Codex, no Cursor e em outros, instale a skill com o [`skills`](https://github.com/vercel-labs/skills):
 
 ```bash
 npx skills add Sidon/vulnerwise                            # neste projeto, para os agentes detectados
@@ -62,11 +75,12 @@ Ou copie à mão a pasta `plugins/vulnerwise/skills/vulnerwise`, com as subpasta
 
 Depois, peça como pediria no Claude Code. O agente precisa de permissão para rodar comandos no terminal e de acesso à rede para consultar as fontes (ou use `--offline` com o cache já preenchido).
 
-| Agente | Situação |
-|---|---|
-| OpenAI Codex CLI | Testado em 26/11/2026: carrega a skill, roda a CLI e responde a partir do relatório |
-| GitHub Copilot CLI | Testado em 26/11/2026: idem |
-| Cursor, Gemini CLI, Antigravity | Ainda não testados. Leem o mesmo formato; pacotes nativos estão planejados |
+| Agente | Instalação | Situação |
+|---|---|---|
+| GitHub Copilot CLI | plugin (marketplace) ou `npx skills` | Testado em 28/11/2026: instala, carrega a skill, roda a CLI e responde a partir do relatório |
+| OpenAI Codex CLI | `npx skills` ou cópia | Testado em 26/11/2026: idem |
+| Google Antigravity | plugin | Instalação testada em 28/11/2026; uso completo ainda não |
+| Cursor | `npx skills` ou cópia | Ainda não testado (lê `.agents/skills`) |
 
 ## Uso direto da CLI
 

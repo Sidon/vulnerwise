@@ -34,3 +34,4 @@ jobs:
         run: |
           python -m json.tool .claude-plugin/marketplace.json > /dev/null
           python -m json.tool plugins/vulnerwise/.claude-plugin/plugin.json > /dev/null
+          python -m json.tool plugins/vulnerwise/plugin.json > /dev/null
