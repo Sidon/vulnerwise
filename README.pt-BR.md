@@ -79,7 +79,7 @@ Depois, peça como pediria no Claude Code. O agente precisa de permissão para r
 |---|---|---|
 | GitHub Copilot CLI | plugin (marketplace) ou `npx skills` | Testado em 28/11/2026: instala, carrega a skill, roda a CLI e responde a partir do relatório |
 | OpenAI Codex CLI | `npx skills` ou cópia | Testado em 26/11/2026: idem |
-| Google Antigravity | plugin | Instalação testada em 28/11/2026; uso completo ainda não |
+| Google Antigravity | plugin | Testado em 28/11/2026: idem (no modo interativo; o `agy -p` não consegue pedir a permissão para rodar comandos) |
 | Cursor | `npx skills` ou cópia | Ainda não testado (lê `.agents/skills`) |
 
 ## Uso direto da CLI

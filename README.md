@@ -77,7 +77,7 @@ Then ask as you would in Claude Code. The agent needs permission to run shell co
 |---|---|---|
 | GitHub Copilot CLI | plugin (marketplace) or `npx skills` | Tested 2026-11-28: installs, loads the skill, runs the CLI, answers from the report |
 | OpenAI Codex CLI | `npx skills` or copy | Tested 2026-11-26: same |
-| Google Antigravity | plugin | Install tested 2026-11-28; a full run not yet |
+| Google Antigravity | plugin | Tested 2026-11-28: same (interactive mode; `agy -p` cannot ask for the command permission) |
 | Cursor | `npx skills` or copy | Not tested yet (reads `.agents/skills`) |
 
 ## Use the CLI directly
