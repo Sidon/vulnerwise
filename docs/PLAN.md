@@ -249,12 +249,18 @@ Result (2026-11-28):
 - Pre-release restrictions of npm and Cargo are not applied, by design (D2): `matches` may allow more than the manager would, never less.
 - `tests/test_ecosystems.py`: 126 tests, including a property test over 108 versions × 35 ranges that every allowed version lies inside the interval. A mutation of npm's `^0.0.x` upper bound was caught. 367 tests pass.
 
-### Stage 12: OSV for npm, crates.io and Go
+### Stage 12: OSV for npm, crates.io and Go ✅
 
 - Query with the right OSV ecosystem name; read `SEMVER` ranges as well as `ECOSYSTEM`; Go module paths are case-sensitive.
 - Record real OSV responses for one known vulnerable package per ecosystem (e.g. `lodash@4.17.15`, a vulnerable `crates.io` crate, `golang.org/x/text@v0.3.5`; final choices made when recording). Fixture licences added to `tests/fixtures/README.md`.
 
 Done when: parsing tests pass on the recorded responses; PyPI tests unchanged.
+
+Result (2026-11-28):
+- `osv.py` reads range types per ecosystem (`_RANGE_TYPES`): PyPI keeps ECOSYSTEM only, as in v0.1; npm, crates.io and Go read SEMVER and ECOSYSTEM; GIT never. Names are normalised with the domain's `normalize_name`, so the adapter no longer needs `canonicalize_name`.
+- Recorded on 2026-11-28 (all unmodified): a querybatch for `lodash@4.17.15`, `time@0.1.43` and `golang.org/x/text@0.3.5`, and the records `GHSA-p6mc-m468-83gw` (GitHub Advisory Database, CC BY 4.0), `RUSTSEC-2020-0071` (RustSec, CC0 1.0) and `GO-2021-0113` (Go vulnerability database, CC BY 4.0). Licences recorded in `tests/fixtures/README.md`.
+- `tests/test_osv_ecosystems.py` (8 tests): each record evaluates end to end with its rules (affected, first fix, the fix itself not affected); the RubyGems entry of the lodash record is ignored; RustSec's eight SEMVER ranges with `-0` bounds; a querybatch over the three ecosystems; and the stage 9 promise: the same name in two ecosystems is never merged or matched. Two mutations (merge key and grouping key without the ecosystem) were caught. A package whose ecosystem has no rules is indeterminate.
+- The example's reports are again identical to 0.1.0's (Markdown byte-identical, JSON apart from `ecosystem`). 375 tests pass.
 
 ### Stage 13: npm
 

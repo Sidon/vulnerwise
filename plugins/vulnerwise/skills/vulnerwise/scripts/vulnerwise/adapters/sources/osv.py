@@ -1,7 +1,8 @@
 """OSV.dev: the primary, required advisory source.
 
 OSV.dev aggregates the PyPA Advisory Database (PYSEC), the GitHub Advisory
-Database (GHSA) and others. API: https://google.github.io/osv.dev/api/
+Database (GHSA), RustSec (RUSTSEC), the Go vulnerability database (GO) and others,
+for PyPI, npm, crates.io and Go. API: https://google.github.io/osv.dev/api/
 
 The lookup has two steps:
 
@@ -23,12 +24,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any
 
-from packaging.utils import canonicalize_name
-
 from vulnerwise.adapters.infra.cache import CachedFetcher, Fetched, combine_states, oldest
 from vulnerwise.adapters.infra.http import NetworkError, Transport
 from vulnerwise.domain.cvss import base_score_v3, vector_version
-from vulnerwise.domain.ecosystem import Ecosystem
+from vulnerwise.domain.ecosystem import Ecosystem, normalize_name
 from vulnerwise.domain.report import SourceState, SourceStatus
 from vulnerwise.domain.vulnerability import AffectedRange, CvssScore, SourceRef, Vulnerability
 from vulnerwise.ports.vulnerability_source import Query, SourceResult
@@ -40,17 +39,31 @@ _BATCH_LIMIT = 1000
 _MAX_PAGES = 20
 
 
-def _ranges(affected: dict[str, Any]) -> list[AffectedRange]:
-    """Turn OSV ECOSYSTEM range events into ranges.
+_RANGE_TYPES: dict[Ecosystem, frozenset[str]] = {
+    Ecosystem.PYPI: frozenset({"ECOSYSTEM"}),
+    Ecosystem.NPM: frozenset({"SEMVER", "ECOSYSTEM"}),
+    Ecosystem.CRATES_IO: frozenset({"SEMVER", "ECOSYSTEM"}),
+    Ecosystem.GO: frozenset({"SEMVER", "ECOSYSTEM"}),
+}
+"""OSV range types read per ecosystem; GIT ranges (commit hashes) never are.
+
+PyPI advisories publish ECOSYSTEM ranges in PEP 440. npm, crates.io and Go
+publish SEMVER ranges, and their ECOSYSTEM ranges use the same SemVer versions.
+"""
+
+
+def _ranges(affected: dict[str, Any], ecosystem: Ecosystem) -> list[AffectedRange]:
+    """Turn OSV range events into ranges, for the range types of `ecosystem`.
 
     Events come in order: an ``introduced`` opens a range, and a ``fixed`` or
     ``last_affected`` closes it. An ``introduced`` left open at the end (or followed
-    by another one) is a range without a published fix. GIT and SEMVER ranges are
-    ignored: PyPI versions are compared as ECOSYSTEM.
+    by another one) is a range without a published fix. Range types outside
+    `_RANGE_TYPES` are ignored.
     """
     out: list[AffectedRange] = []
+    types = _RANGE_TYPES.get(ecosystem, frozenset())
     for rng in affected.get("ranges", []):
-        if rng.get("type") != "ECOSYSTEM":
+        if rng.get("type") not in types:
             continue
         intro: str | None = None
         for ev in rng.get("events", []):
@@ -113,7 +126,7 @@ def parse_osv(
         pkg = aff.get("package", {})
         if pkg.get("ecosystem") != ecosystem.value or _name(pkg, ecosystem) != package:
             continue
-        ranges.extend(_ranges(aff))
+        ranges.extend(_ranges(aff, ecosystem))
         versions.update(str(v) for v in aff.get("versions", []))
         cvss.extend(_cvss(aff.get("severity", []), label))
     return Vulnerability(
@@ -133,8 +146,7 @@ def parse_osv(
 
 def _name(pkg: dict[str, Any], ecosystem: Ecosystem) -> str:
     """Package name of an ``affected`` entry, normalised as `Package` normalises it."""
-    name = str(pkg.get("name", ""))
-    return canonicalize_name(name) if ecosystem is Ecosystem.PYPI else name
+    return normalize_name(ecosystem, str(pkg.get("name", "")))
 
 
 def _osv_query(q: Query, page_token: str | None = None) -> dict[str, Any]:
