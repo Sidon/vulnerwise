@@ -1,6 +1,6 @@
 """Remediation plan: a target version per package and commands for each package manager.
 
-Commands cover pip, poetry and uv (PyPI), npm and cargo.
+Commands cover pip, poetry and uv (PyPI), npm, cargo and go.
 
 The target is the highest of the minimum fixed versions of a package's findings, so
 one upgrade clears all of them. It is not checked against advisories that do not
@@ -20,7 +20,7 @@ from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.report import AuditReport
 from vulnerwise.domain.status import Status
 
-TOOLS = ("pip", "poetry", "uv", "npm", "cargo")
+TOOLS = ("pip", "poetry", "uv", "npm", "cargo", "go")
 
 
 @dataclass(frozen=True)
@@ -142,7 +142,7 @@ def floors(report: AuditReport) -> list[Floor]:
 
 
 def detected_tools(report: AuditReport) -> list[str]:
-    """Package managers the project uses, from its lock files (poetry, uv, npm)."""
+    """Package managers the project uses, from its lock files (poetry, uv, npm, cargo, go)."""
     names = {m.source.rsplit("/", 1)[-1] for m in report.manifests}
     found = []
     if "poetry.lock" in names:
@@ -153,6 +153,8 @@ def detected_tools(report: AuditReport) -> list[str]:
         found.append("npm")
     if "Cargo.lock" in names:
         found.append("cargo")
+    if "go.mod" in names:
+        found.append("go")
     return found
 
 
@@ -189,10 +191,11 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
     Args:
         report: The audit result.
 
-    npm and cargo commands come from `npm_commands` and `cargo_commands`.
+    npm, cargo and go commands come from `npm_commands`, `cargo_commands` and
+    `go_commands`.
 
     Returns:
-        ``{"pip": [...], "poetry": [...], "uv": [...], "npm": [...]}`` with only
+        ``{"pip": [...], "poetry": [...], "uv": [...], "npm": [...], ...}`` with only
         the keys that have something to upgrade; ``{}`` when nothing does. Each
         package appears once per tool.
     """
@@ -206,6 +209,9 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
     cargo = cargo_commands(report)
     if cargo:
         out["cargo"] = cargo
+    go = go_commands(report)
+    if go:
+        out["go"] = go
     return out
 
 
@@ -341,3 +347,35 @@ def cargo_commands(report: AuditReport) -> list[str]:
                 "if a dependent's requirement excludes it, upgrade that dependent"
             )
     return lines
+
+
+def go_commands(report: AuditReport) -> list[str]:
+    """Go commands that raise each affected module to its target.
+
+    ``go get module@v<target>`` works for direct and indirect modules alike (an
+    indirect one stays marked ``// indirect``), and ``go mod tidy`` then drops what
+    the new versions no longer need. A module that ``go.mod`` replaces is built
+    from the replacement, so ``go get`` would not change it: the ``replace``
+    directive is the one to raise, as the comment says.
+
+    Args:
+        report: The audit result.
+
+    Returns:
+        The commands, empty when no Go module has a target.
+    """
+    replaced = {
+        p.name for p in report.packages if p.ecosystem is Ecosystem.GO and p.group == "replace"
+    }
+    wanted: list[str] = []
+    notes: list[str] = []
+    for name, (version, _, _) in sorted(_targets(report, Ecosystem.GO).items()):
+        target = version if version.startswith("v") else f"v{version}"
+        if name in replaced:
+            notes.append(
+                f"# {name} is a replace target in go.mod: raise its version there to {target}"
+            )
+        else:
+            wanted.append(f"{name}@{target}")
+    lines = [f"go get {' '.join(wanted)}", "go mod tidy"] if wanted else []
+    return lines + notes

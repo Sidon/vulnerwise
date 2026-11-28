@@ -122,7 +122,9 @@ def _parser() -> argparse.ArgumentParser:
     """Build the argument parser (``audit`` subcommand and its options)."""
     parser = argparse.ArgumentParser(
         prog="vulnerwise",
-        description="Audit known vulnerabilities in Python, npm and Cargo project dependencies.",
+        description=(
+            "Audit known vulnerabilities in Python, npm, Cargo and Go project dependencies."
+        ),
     )
     parser.add_argument("--version", action="version", version=f"vulnerwise {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)

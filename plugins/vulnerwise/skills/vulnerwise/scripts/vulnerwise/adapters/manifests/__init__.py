@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from vulnerwise.adapters.manifests.cargo import CargoLockReader, CargoTomlReader
+from vulnerwise.adapters.manifests.gomod import GoModReader
 from vulnerwise.adapters.manifests.locks import PipfileLockReader, PoetryLockReader, UvLockReader
 from vulnerwise.adapters.manifests.npm import PackageJsonReader, PackageLockReader
 from vulnerwise.adapters.manifests.pyproject import PyprojectReader
@@ -55,6 +56,7 @@ def default_readers() -> list[ManifestReader]:
         PackageJsonReader(),
         CargoLockReader(),
         CargoTomlReader(),
+        GoModReader(),
     ]
 
 
