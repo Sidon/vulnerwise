@@ -116,7 +116,7 @@ Done when: CI is green on the first push (this happens in stage 6, so for now: t
 Only after explicit approval, since it is outward-facing:
 
 1. ~~Create the GitHub repository and push `main`~~ (done 2026-11-25, private). Make it public and enable private vulnerability reporting, which SECURITY.md relies on.
-   Confirm the NVD terms of use in a browser.
+   ~~Confirm the NVD terms of use~~ (done 2026-11-28: read from the site's own bundle, since the page needs JavaScript. NVD data is public domain; the API terms ask for the notice "This product uses the NVD API but is not endorsed or certified by the NVD.", which the reports now print whenever NVD was consulted. Content that is modified may not be attributed to NVD; the fixture is the unmodified API response).
 2. Confirm CI is green.
 3. Tag `v0.1.0`, create the release with the CHANGELOG entry.
 4. In a clean config, install from GitHub (not from the local path) and run an audit on `examples/vulnerable-project`.

@@ -2,7 +2,7 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-11-28
 
 First release. Python projects only.
 
@@ -18,3 +18,6 @@ First release. Python projects only.
 - Probable usage (import scan) and optional Bandit analysis, neither of which changes the risk level.
 - Remediation table with commands for pip, poetry and uv.
 - Markdown reports in English (default) and Portuguese (`--lang pt-BR`), and a JSON report.
+- The NVD attribution notice required by its terms of use, printed whenever NVD was consulted.
+
+[0.1.0]: https://github.com/Sidon/vulnerwise/releases/tag/v0.1.0
