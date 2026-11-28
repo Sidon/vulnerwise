@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.package import Package
 
 
@@ -42,12 +43,15 @@ class ManifestResult:
         packages: Dependencies read, each with its line when known.
         warnings: Plain-English problems that did not stop the read (invalid lines,
             ``-c`` constraint files, dynamic dependencies).
+        ecosystem: Ecosystem of the manifest's packages; precedence between
+            manifests applies only within one ecosystem.
     """
 
     source: str
     kind: ManifestKind
     packages: list[Package] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    ecosystem: Ecosystem = Ecosystem.PYPI
 
 
 class ManifestReader(Protocol):

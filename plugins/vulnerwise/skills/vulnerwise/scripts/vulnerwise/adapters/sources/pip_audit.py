@@ -21,6 +21,7 @@ from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion
 from packaging.version import Version as PkgVersion
 
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.report import SourceState, SourceStatus
 from vulnerwise.domain.vulnerability import AffectedRange, SourceRef, Vulnerability
 from vulnerwise.ports.vulnerability_source import Query, SourceResult
@@ -113,7 +114,7 @@ class PipAuditSource:
         return SourceStatus(NAME, state, detail, required=False, retrieved_at=when)
 
     def query(self, queries: Sequence[Query]) -> SourceResult:
-        """Audit the pinned queries; unpinned ones are ignored.
+        """Audit the pinned PyPI queries; unpinned and other ecosystems are ignored.
 
         Args:
             queries: Packages to look up.
@@ -122,7 +123,7 @@ class PipAuditSource:
             SKIPPED when not installed, offline or nothing is pinned; UNAVAILABLE
             when every run failed; PARTIAL when some did; otherwise OK.
         """
-        pinned = [q for q in queries if q.version]
+        pinned = [q for q in queries if q.version and q.ecosystem is Ecosystem.PYPI]
         exe = self._which("pip-audit")
         if exe is None:
             return SourceResult(self._status(SourceState.SKIPPED, "not installed"))

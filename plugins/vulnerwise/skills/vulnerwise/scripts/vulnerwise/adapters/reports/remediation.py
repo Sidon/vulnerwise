@@ -12,9 +12,8 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 
-from packaging.version import InvalidVersion
-from packaging.version import Version as PkgVersion
-
+from vulnerwise.adapters.ecosystems import BY_ECOSYSTEM
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.report import AuditReport
 from vulnerwise.domain.status import Status
@@ -34,6 +33,7 @@ class Upgrade:
         direct: True when the project declares the package (any occurrence).
         ids: Displayed IDs of the findings it addresses.
         without_fix: IDs with no published fix; an upgrade cannot clear them.
+        ecosystem: Where the package is published; commands are per ecosystem.
     """
 
     package: str
@@ -42,6 +42,7 @@ class Upgrade:
     direct: bool
     ids: tuple[str, ...]
     without_fix: tuple[str, ...]
+    ecosystem: Ecosystem = Ecosystem.PYPI
 
     @property
     def spec(self) -> str:
@@ -58,12 +59,14 @@ class Floor:
         declared: The specifier as declared (e.g. ``">=2.0"``).
         floor: Lower bound that clears every advisory the range allows.
         direct: True when the project declares the package.
+        ecosystem: Where the package is published.
     """
 
     package: str
     declared: str
     floor: str
     direct: bool
+    ecosystem: Ecosystem = Ecosystem.PYPI
 
     @property
     def spec(self) -> str:
@@ -71,12 +74,19 @@ class Floor:
         return f"{self.package}>={self.floor}"
 
 
-def _max_version(values: list[str]) -> str | None:
-    """Highest version in the list; None when empty or any value is not PEP 440."""
-    try:
-        return str(max(PkgVersion(v) for v in values)) if values else None
-    except InvalidVersion:
+def _max_version(values: list[str], ecosystem: Ecosystem) -> str | None:
+    """Highest version in the list, by the ecosystem's rules.
+
+    None when the list is empty or any value cannot be parsed (no target is better
+    than a wrong one).
+    """
+    rules = BY_ECOSYSTEM.get(ecosystem)
+    if rules is None or not values:
         return None
+    parsed = [rules.parse(v) for v in values]
+    if any(p is None for p in parsed):
+        return None
+    return str(max(p for p in parsed if p is not None))
 
 
 def upgrades(report: AuditReport) -> list[Upgrade]:
@@ -91,24 +101,25 @@ def upgrades(report: AuditReport) -> list[Upgrade]:
     Returns:
         Upgrades sorted by package name.
     """
-    groups: dict[tuple[str, str], list[Finding]] = defaultdict(list)
+    groups: dict[tuple[Ecosystem, str, str], list[Finding]] = defaultdict(list)
     for f in report.findings:
         if f.status is Status.AFFECTED and f.package.version.exact:
-            groups[(f.package.name, f.package.version.exact)].append(f)
+            groups[(f.package.ecosystem, f.package.name, f.package.version.exact)].append(f)
     out: list[Upgrade] = []
-    for (name, current), fs in groups.items():
+    for (ecosystem, name, current), fs in groups.items():
         fixes = [f.fixed_version for f in fs if f.fixed_version]
         out.append(
             Upgrade(
                 package=name,
                 current=current,
-                target=_max_version(fixes),
+                target=_max_version(fixes, ecosystem),
                 direct=any(f.package.direct for f in fs),
                 ids=tuple(dict.fromkeys(f.vulnerability.id for f in fs)),
                 without_fix=tuple(f.vulnerability.id for f in fs if not f.fixed_version),
+                ecosystem=ecosystem,
             )
         )
-    return sorted(out, key=lambda u: u.package)
+    return sorted(out, key=lambda u: (u.package, u.ecosystem.value))
 
 
 def floors(report: AuditReport) -> list[Floor]:
@@ -122,7 +133,7 @@ def floors(report: AuditReport) -> list[Floor]:
         suggested floor (every advisory has a published fix).
     """
     return [
-        Floor(u.package.name, u.package.version.spec, floor, u.package.direct)
+        Floor(u.package.name, u.package.version.spec, floor, u.package.direct, u.package.ecosystem)
         for u in report.unresolved
         if (floor := u.suggested_floor) and u.package.version.spec
     ]
@@ -139,19 +150,23 @@ def detected_tools(report: AuditReport) -> list[str]:
     return found
 
 
-def _merged_specs(report: AuditReport) -> list[tuple[str, str, bool]]:
-    """Merge upgrades and floors into one ``(name, spec, direct)`` per package.
+def _merged_specs(report: AuditReport, ecosystem: Ecosystem) -> list[tuple[str, str, bool]]:
+    """Merge the upgrades and floors of one ecosystem into one ``(name, spec, direct)`` each.
 
     A package can appear at several versions, one per subproject. The highest
     target wins, and the package counts as direct if any occurrence is direct.
     """
     wanted: dict[str, tuple[str, bool]] = {}
-    entries = [(u.package, u.target, u.direct) for u in upgrades(report) if u.target]
-    entries += [(f.package, f.floor, f.direct) for f in floors(report)]
+    entries = [
+        (u.package, u.target, u.direct)
+        for u in upgrades(report)
+        if u.target and u.ecosystem is ecosystem
+    ]
+    entries += [(f.package, f.floor, f.direct) for f in floors(report) if f.ecosystem is ecosystem]
     for name, version, direct in entries:
         if name in wanted:
             previous, was_direct = wanted[name]
-            version = _max_version([previous, version]) or previous
+            version = _max_version([previous, version], ecosystem) or previous
             direct = direct or was_direct
         wanted[name] = (version, direct)
     return [(name, f"{name}>={version}", direct) for name, (version, direct) in wanted.items()]
@@ -160,7 +175,8 @@ def _merged_specs(report: AuditReport) -> list[tuple[str, str, bool]]:
 def commands(report: AuditReport) -> dict[str, list[str]]:
     """Build the upgrade commands for each package manager.
 
-    Direct dependencies get ``poetry add`` / ``uv add`` with the new lower bound.
+    pip, poetry and uv commands cover PyPI packages only. Direct dependencies get
+    ``poetry add`` / ``uv add`` with the new lower bound.
     Transitive ones get ``poetry update`` / ``uv lock --upgrade-package``, since
     adding them would turn them into direct dependencies.
 
@@ -171,7 +187,7 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
         ``{"pip": [...], "poetry": [...], "uv": [...]}``, or ``{}`` when there is
         nothing to upgrade. Each package appears once per tool.
     """
-    specs = _merged_specs(report)
+    specs = _merged_specs(report, Ecosystem.PYPI)
     if not specs:
         return {}
 

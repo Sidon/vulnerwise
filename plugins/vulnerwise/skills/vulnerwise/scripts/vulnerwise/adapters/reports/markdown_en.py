@@ -15,6 +15,7 @@ from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
 from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.package import PinKind
 from vulnerwise.domain.report import AuditReport, SourceState
@@ -101,6 +102,8 @@ def _usage(finding: Finding) -> str:
         return f"probable ({evidence})"
     if finding.usage is Usage.NOT_FOUND:
         return "import not found" if finding.package.direct else "not directly imported"
+    if finding.package.ecosystem is not Ecosystem.PYPI:
+        return "not checked (Python only)"
     return "—"
 
 

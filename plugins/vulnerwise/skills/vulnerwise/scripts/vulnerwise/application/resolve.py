@@ -1,8 +1,9 @@
 """Combine the manifests read into one list of effective dependencies.
 
-Each directory is a unit, so the subprojects of a monorepo do not mix: a service
-pinning jinja2 3.1 does not hide the root pinning 2.10. Within a unit, the most
-concrete evidence of the installed version wins:
+Each directory and ecosystem is a unit, so the subprojects of a monorepo do not
+mix (a service pinning jinja2 3.1 does not hide the root pinning 2.10), and a
+``package-lock.json`` never overrides the Python manifests next to it. Within a
+unit, the most concrete evidence of the installed version wins:
 
     environment (``pip freeze``) > lock file > declaration
 
@@ -111,12 +112,13 @@ def resolve(manifests: Sequence[ManifestResult]) -> tuple[list[Package], list[st
         manifests: Everything the readers found, in any order.
 
     Returns:
-        The effective packages, unit by unit in sorted order, and the warnings
+        The effective packages, unit by unit in sorted order (directory, then
+        ecosystem), and the warnings
         raised while resolving (precedence conflicts, outdated locks).
     """
-    units: dict[str, list[ManifestResult]] = defaultdict(list)
+    units: dict[tuple[str, str], list[ManifestResult]] = defaultdict(list)
     for m in manifests:
-        units[unit_of(m.source)].append(m)
+        units[(unit_of(m.source), m.ecosystem.value)].append(m)
     warnings: list[str] = []
     packages: list[Package] = []
     for unit in sorted(units):

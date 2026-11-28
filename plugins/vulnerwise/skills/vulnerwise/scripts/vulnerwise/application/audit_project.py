@@ -278,17 +278,25 @@ class AuditProject:
         return out
 
     def _enrich_usage(self, findings: list[Finding], statuses: list[SourceStatus]) -> list[Finding]:
-        """Attach probable usage to findings of packages the scan could check."""
+        """Attach probable usage to findings of packages the scan could check.
+
+        The import scan reads Python code, so only PyPI packages are checked; the
+        others keep "unknown", which the reports show as "not checked".
+        """
         if self._usage is None:
             return findings
-        names = {f.package.name for f in findings if f.status is not Status.NOT_AFFECTED}
+        names = {
+            f.package.name
+            for f in findings
+            if f.status is not Status.NOT_AFFECTED and f.package.ecosystem is Ecosystem.PYPI
+        }
         if not names:
             return findings
         status, evidence = self._usage.scan(names)
         statuses.append(status)
         out: list[Finding] = []
         for f in findings:
-            if f.package.name in evidence:
+            if f.package.ecosystem is Ecosystem.PYPI and f.package.name in evidence:
                 ev = evidence[f.package.name]
                 f = replace(
                     f, usage=Usage.PROBABLE if ev else Usage.NOT_FOUND, usage_evidence=tuple(ev)
