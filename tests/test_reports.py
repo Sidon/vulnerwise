@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from conftest import cvss
@@ -9,9 +10,10 @@ from vulnerwise.adapters.reports import remediation
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
 from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
 from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
+from vulnerwise.adapters.sources import nvd
 from vulnerwise.application import AuditProject
 from vulnerwise.domain import AffectedRange, EpssScore, Package, Version, Vulnerability
-from vulnerwise.domain.report import AuditReport, SourceState
+from vulnerwise.domain.report import AuditReport, SourceState, SourceStatus
 from vulnerwise.ports import ManifestKind, ManifestResult
 
 V98 = cvss("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", 9.8)
@@ -255,3 +257,15 @@ def test_epss_wording_never_claims_safety() -> None:
                 assert "not evidence" in line or "not proof" in line
             if "não é explorada" in line:
                 assert "não é evidência" in line or "não prova" in line
+
+
+def test_nvd_attribution_only_when_nvd_was_consulted() -> None:
+    # The NVD terms of use ask for this notice; it must not appear when NVD was not used.
+    without = report()
+    with_nvd = replace(
+        without,
+        sources=(*without.sources, SourceStatus(nvd.NAME, SourceState.OK, required=False)),
+    )
+    for writer in (MarkdownEnglishReportWriter(), MarkdownPortugueseReportWriter()):
+        assert nvd.ATTRIBUTION not in writer.render(without)
+        assert nvd.ATTRIBUTION in writer.render(with_nvd)

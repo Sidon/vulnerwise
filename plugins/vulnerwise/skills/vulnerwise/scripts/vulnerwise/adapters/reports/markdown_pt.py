@@ -12,6 +12,7 @@ from datetime import datetime
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
+from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
 from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.package import PinKind
@@ -419,7 +420,7 @@ class MarkdownPortugueseReportWriter:
         return [*out, ""]
 
     def _sources(self, report: AuditReport) -> list[str]:
-        """Consulted sources with state and original query date."""
+        """Consulted sources with state and original query date, plus the NVD notice."""
         rows = [
             (s.name, _STATE[s.state], _date(s.retrieved_at), s.detail or "—", s.url or "—")
             for s in report.sources
@@ -430,6 +431,9 @@ class MarkdownPortugueseReportWriter:
         out += _table(("Fonte", "Situação", "Data da consulta", "Detalhe", "URL"), rows)
         if any(s.state is SourceState.STALE for s in report.sources):
             out += ["", "Fontes com cache expirado refletem a data da consulta original."]
+        if any(s.name == nvd.NAME for s in report.sources):
+            # The NVD terms of use ask for this exact notice, so it stays in English.
+            out += ["", nvd.ATTRIBUTION]
         return [*out, ""]
 
     def _limitations(self, report: AuditReport) -> list[str]:

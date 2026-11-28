@@ -7,6 +7,10 @@ Public rate limit: 5 requests per 30 s without a key, 50 with ``NVD_API_KEY``. T
 adapter waits 6.5 s (0.7 s with a key) between network requests and stops after 10
 CVEs (100 with a key); the rest are reported as not queried, and the source becomes
 PARTIAL. Each CVE is cached for 24 h.
+
+The NVD terms of use (https://nvd.nist.gov/developers/terms-of-use) ask services
+that use the API to display `ATTRIBUTION` prominently; the Markdown reports print
+it whenever NVD is among the consulted sources.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from vulnerwise.domain.vulnerability import CvssScore
 
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 NAME = "NVD"
+ATTRIBUTION = "This product uses the NVD API but is not endorsed or certified by the NVD."
 _METRICS = ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30")
 
 

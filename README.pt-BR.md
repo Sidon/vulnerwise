@@ -149,6 +149,8 @@ Em cada diretório, o `pip freeze` prevalece sobre o lock file, que prevalece so
 | [NVD](https://nvd.nist.gov) | CVSS quando o OSV não traz nota utilizável | não |
 | pip-audit, Bandit | Verificações extras, só se estiverem instalados | não |
 
+This product uses the NVD API but is not endorsed or certified by the NVD. (Aviso exigido pelos termos de uso do NVD; os relatórios o exibem sempre que o NVD é consultado.)
+
 As respostas ficam em cache (consultas ao OSV por 6 h, registros do OSV por 7 dias, KEV, EPSS e NVD por 24 h). Se a rede falhar, é usado o cache vencido e o relatório fica marcado como degradado. Dados do cache mantêm a data da consulta original.
 
 `--offline` usa só o cache. Para prepará-lo, rode a mesma auditoria uma vez com rede; sem cache, a execução offline sai degradada e com código 3.

@@ -13,6 +13,7 @@ from datetime import datetime
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
+from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
 from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.package import PinKind
@@ -411,7 +412,7 @@ class MarkdownEnglishReportWriter:
         return [*out, ""]
 
     def _sources(self, report: AuditReport) -> list[str]:
-        """Consulted sources with state and original query date."""
+        """Consulted sources with state and original query date, plus the NVD notice."""
         rows = [
             (
                 source.name,
@@ -428,6 +429,8 @@ class MarkdownEnglishReportWriter:
         out += _table(("Source", "Status", "Query date", "Detail", "URL"), rows)
         if any(source.state is SourceState.STALE for source in report.sources):
             out += ["", "Expired-cache sources retain the original query date."]
+        if any(source.name == nvd.NAME for source in report.sources):
+            out += ["", nvd.ATTRIBUTION]
         return [*out, ""]
 
     def _limitations(self, report: AuditReport) -> list[str]:
