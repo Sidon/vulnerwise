@@ -41,14 +41,14 @@ def test_affected_exit_code_and_markdown(project: Path, capsys: pytest.CaptureFi
     code = main(["audit", str(project)], audit_factory=factory(DJANGO))  # type: ignore[arg-type]
     assert code == EXIT_AFFECTED
     out = capsys.readouterr().out
-    assert "# Python dependency audit" in out and "CVE-2021-1" in out
+    assert "# Dependency audit" in out and "CVE-2021-1" in out
 
 
 def test_pt_br_markdown(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     code = main(["audit", str(project), "--lang", "pt-BR"], audit_factory=factory(DJANGO))  # type: ignore[arg-type]
     assert code == EXIT_AFFECTED
     out = capsys.readouterr().out
-    assert "# Auditoria de dependências Python" in out
+    assert "# Auditoria de dependências" in out
 
 
 def test_clean_exit_code_and_json_output_file(project: Path, tmp_path: Path) -> None:

@@ -2,7 +2,7 @@
 
 [Português (Brasil)](README.pt-BR.md)
 
-A Claude Code plugin that answers one question about a Python project: **which dependencies have known vulnerabilities, how risky are they, and what exactly should I change?**
+A Claude Code plugin that answers one question about a Python or npm project: **which dependencies have known vulnerabilities, how risky are they, and what exactly should I change?**
 
 It answers with evidence. Every ID, CVSS score, fixed version, exploitation flag and EPSS score comes from a named source with its query date. When it cannot know something, the report says so:
 
@@ -12,7 +12,7 @@ It answers with evidence. Every ID, CVSS score, fixed version, exploitation flag
 
 vulnerwise does not try to cover every lockfile format; [osv-scanner](https://github.com/google/osv-scanner) already does that. It is the layer that turns vulnerability data into an answer an agent can give without overstating it. See [docs/PROPOSAL.md](docs/PROPOSAL.md) for the goals and design.
 
-Status: v0.1, Python only. npm, Cargo, Go and CycloneDX SBOMs are on the [roadmap](docs/PROPOSAL.md#roadmap).
+Status: v0.1.0 released for Python; npm support is on `main` for the next release. Cargo, Go and CycloneDX SBOMs are on the [roadmap](docs/PROPOSAL.md#roadmap).
 
 ## Install
 
@@ -148,8 +148,9 @@ The full report continues with every finding and its details, the dependencies w
 - `poetry.lock`, `uv.lock`, `Pipfile.lock`
 - `setup.cfg`, and `setup.py` read statically with `ast` (never executed)
 - `pip freeze` output
+- npm: `package-lock.json` and `npm-shrinkwrap.json` (lockfile v1, v2 and v3, nested copies included), and `package.json`
 
-Within each directory, `pip freeze` takes precedence over a lock file, which takes precedence over declarations. Virtualenvs and build directories are skipped.
+Within each directory and ecosystem, `pip freeze` takes precedence over a lock file, which takes precedence over declarations; a `package-lock.json` never overrides the Python manifests next to it. Virtualenvs, `node_modules` and build directories are skipped. Probable usage is checked for Python packages only; npm findings show "not checked". `examples/vulnerable-node` is an npm project to try it on.
 
 ## Sources, cache and offline mode
 

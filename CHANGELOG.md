@@ -4,8 +4,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed
+
+- The Markdown report title is "Dependency audit" ("Auditoria de dependências" in pt-BR) instead of naming Python.
+
 ### Added
 
+- npm support: `package-lock.json` and `npm-shrinkwrap.json` (lockfile v1, v2, v3, nested copies included) and `package.json`, node-semver ranges, OSV SEMVER ranges, and npm upgrade commands (`npm install` with the right `--save-*` flag; `npm update` with an `overrides` hint for transitive packages). `examples/vulnerable-node` to try it.
+- Mixed projects: each directory and ecosystem is resolved on its own; tables gain an Ecosystem column when a project spans several; pip-audit and the import scan only look at PyPI packages, and other findings show "not checked (Python only)".
 - JSON report: `packages[].ecosystem` (the OSV ecosystem name, `PyPI` for now). Packages, queries and advisories carry their ecosystem, so same-named packages of two ecosystems are never mixed.
 - Native install in GitHub Copilot CLI (`copilot plugin marketplace add Sidon/vulnerwise`) and Google Antigravity (`agy plugin install`), through an [Agent Plugins](https://agent-plugins.org) 1.0 manifest at `plugins/vulnerwise/plugin.json`.
 

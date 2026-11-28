@@ -193,7 +193,7 @@ class MarkdownPortugueseReportWriter:
         Returns:
             The Markdown text, ending with a newline.
         """
-        out: list[str] = [f"# Auditoria de dependências Python: {report.project}", ""]
+        out: list[str] = [f"# Auditoria de dependências: {report.project}", ""]
         out.append(f"Gerado por vulnerwise {__version__} em {_date(report.generated_at)}.")
         if report.degraded:
             failed = ", ".join(

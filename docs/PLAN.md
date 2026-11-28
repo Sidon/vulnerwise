@@ -262,13 +262,21 @@ Result (2026-11-28):
 - `tests/test_osv_ecosystems.py` (8 tests): each record evaluates end to end with its rules (affected, first fix, the fix itself not affected); the RubyGems entry of the lodash record is ignored; RustSec's eight SEMVER ranges with `-0` bounds; a querybatch over the three ecosystems; and the stage 9 promise: the same name in two ecosystems is never merged or matched. Two mutations (merge key and grouping key without the ecosystem) were caught. A package whose ecosystem has no rules is indeterminate.
 - The example's reports are again identical to 0.1.0's (Markdown byte-identical, JSON apart from `ecosystem`). 375 tests pass.
 
-### Stage 13: npm
+### Stage 13: npm ✅
 
 - Readers: `package-lock.json` (lockfile v1, v2 and v3; nested `node_modules` paths; dev and optional flags), `package.json` (declared ranges; workspaces read, not resolved).
 - Remediation: `npm install <pkg>@<version>` for direct dependencies; for transitive ones, `npm update <pkg>` or an `overrides` entry, stated as such.
 - Report: an ecosystem column and the "not checked" usage text. `examples/vulnerable-node/`. Docs: SKILL.md, reference, both READMEs.
 
 Done when: a real run on the example gives findings matching osv.dev for those versions.
+
+Result (2026-11-28), four commits:
+- 13a `d442525`: manifests carry their ecosystem and resolve per directory and ecosystem (a `package-lock.json` never overrides Python manifests); pip-audit and the import scan look at PyPI packages only, other findings say "not checked (Python only)"; remediation compares versions with each ecosystem's rules and pip/poetry/uv commands name PyPI packages only; `cli.py` passes `ALL_RULES`.
+- 13b `85100f7`: `adapters/manifests/npm.py` reads lockfile v1/v2/v3 (nested copies, dev/optional, aliases, git sources as unknown, workspace links skipped) and `package.json` (classified by `npm_version_from_spec`). Found while testing: resolution marked every copy of a declared name as direct; it now keeps the lock's answer when the lock has one (`_with_declarations`), which leaves Python unchanged.
+- 13c `81b15d1`: npm commands (`npm install` with a caret range and `--save-dev`/`--save-optional`; a note for peer dependencies; `npm update` plus an `overrides` hint for transitive ones); an Ecosystem column only in multi-ecosystem reports; `ecosystem` in the JSON manifests and upgrades.
+- 13d: report title "Dependency audit"; `examples/vulnerable-node` (package-lock.json generated with `npm install --package-lock-only --ignore-scripts`, 246 entries, no `node_modules`); SKILL.md description and procedure, CLI help, plugin keywords, reference (report, limitations), both READMEs, CHANGELOG.
+- Real run on 2026-11-28: exit 1, Critical, 61 confirmed vulnerabilities in 15 packages (minimist CVE-2021-44906 9.8, lodash, axios, express and transitive body-parser, qs, path-to-regexp...), 239 packages (5 direct), KEV none, EPSS 61/61 scored. The one "outside affected range" is debug 2.6.9, a second copy of `debug` whose version is the fix of the advisory OSV returned for debug 3.2.6: correct.
+- The Python example's reports stayed identical through 13a-13c; 13d changes only their title. 392 tests pass.
 
 ### Stage 14: Cargo
 

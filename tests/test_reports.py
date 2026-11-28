@@ -145,7 +145,7 @@ def test_json_report_is_complete_and_machine_readable() -> None:
 
 def test_english_markdown_is_default_style() -> None:
     md = MarkdownEnglishReportWriter().render(report())
-    assert "# Python dependency audit: demo" in md
+    assert "# Dependency audit: demo" in md
     assert "## Risk summary" in md
     assert "## Vulnerabilities in pinned versions" in md
     assert "## How to remediate" in md

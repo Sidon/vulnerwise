@@ -7,5 +7,5 @@
   "homepage": "https://github.com/Sidon/vulnerwise",
   "repository": "https://github.com/Sidon/vulnerwise",
   "license": "MIT",
-  "keywords": ["security", "vulnerabilities", "dependencies", "osv", "cve", "kev", "epss", "python"]
+  "keywords": ["security", "vulnerabilities", "dependencies", "osv", "cve", "kev", "epss", "python", "npm"]
 }

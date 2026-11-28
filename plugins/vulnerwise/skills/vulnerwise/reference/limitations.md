@@ -2,13 +2,21 @@
 
 ## Coverage
 
-- PyPI only. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
+- PyPI and npm. Cargo, Go and CycloneDX SBOMs are planned. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
 - Packages from git, a local path, a URL or an editable install have an unknown version: the declared number does not guarantee a match with a published release.
 - Without a lock file or `pip freeze`, there are no transitive dependencies: only the declared ones are audited.
 - `setup.py` is read statically; lists computed at runtime are not read (a warning says so). Neither is `pyproject.toml` with `dynamic = ["dependencies"]`.
 - Constraints files (`-c constraints.txt`) are not audited: they do not install packages.
 - Environment markers (`; python_version < "3.10"`, `sys_platform`) are not evaluated: the dependency is audited even if it does not apply to the current platform.
 - Poetry constraints with `||` have no PEP 440 equivalent and become an unknown version.
+
+### npm
+
+- Only `package-lock.json`, `npm-shrinkwrap.json` and `package.json` are read. `yarn.lock` and `pnpm-lock.yaml` are not; without a `package-lock.json`, the `package.json` ranges are floating, so their findings are indeterminate.
+- Workspaces are read, not resolved: each workspace's `package.json` is its own unit, and its ranges are not pinned by the root lock, so they can show as indeterminate even though the lock holds their versions.
+- In a lockfile v1 (npm 5 and 6), every copy of a declared name counts as direct, since v1 does not record which copy the project asked for. v2 and v3 record it.
+- Git, tarball, local-path and `npm:` alias dependencies in `package.json`, and dist-tags such as `latest`, have an unknown version. In the lock, an alias is read under the real package name.
+- A `||` range is evaluated as the smallest interval that contains all its parts, and npm's pre-release rules are not applied. Both can only turn a "not affected" into an "indeterminate".
 
 ## Evaluation
 
