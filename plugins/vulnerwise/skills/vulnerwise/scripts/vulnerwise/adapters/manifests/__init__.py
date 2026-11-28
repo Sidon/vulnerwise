@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from vulnerwise.adapters.manifests.locks import PipfileLockReader, PoetryLockReader, UvLockReader
+from vulnerwise.adapters.manifests.npm import PackageJsonReader, PackageLockReader
 from vulnerwise.adapters.manifests.pyproject import PyprojectReader
 from vulnerwise.adapters.manifests.requirements import RequirementsReader, read_pip_freeze
 from vulnerwise.adapters.manifests.setup_files import SetupCfgReader, SetupPyReader
@@ -36,6 +37,8 @@ def default_readers() -> list[ManifestReader]:
         PipfileLockReader(),
         SetupCfgReader(),
         SetupPyReader(),
+        PackageLockReader(),
+        PackageJsonReader(),
     ]
 
 

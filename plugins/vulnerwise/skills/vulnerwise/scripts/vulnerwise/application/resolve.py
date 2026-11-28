@@ -65,6 +65,25 @@ def _pick_declared(entries: list[Package]) -> list[Package]:
     return _dedupe(pinned or entries)
 
 
+def _with_declarations(result: ManifestResult, declared: dict[str, list[Package]]) -> list[Package]:
+    """Add what the declarations know (direct, group, extras) to the locked packages.
+
+    When the lock already tells which copy of a name is direct (npm keeps nested
+    copies of the same package), that answer stands; otherwise a declared name
+    makes the locked package direct.
+    """
+    known_direct = {p.name for p in result.packages if p.direct}
+    out: list[Package] = []
+    for p in result.packages:
+        decl = declared.get(p.name)
+        if decl:
+            group = decl[0].group if decl[0].group is not None else p.group
+            direct = p.direct if p.name in known_direct else True
+            p = replace(p, direct=direct, group=group, extras=p.extras | decl[0].extras)
+        out.append(p)
+    return out
+
+
 def _resolve_unit(results: list[ManifestResult], warnings: list[str]) -> list[Package]:
     """Resolve the manifests of one directory, appending warnings to `warnings`."""
     by_kind: dict[ManifestKind, list[ManifestResult]] = defaultdict(list)
@@ -84,14 +103,7 @@ def _resolve_unit(results: list[ManifestResult], warnings: list[str]) -> list[Pa
         locks = ", ".join(r.source for r in by_kind[ManifestKind.LOCK])
         warnings.append(f"environment versions (pip freeze) take precedence over {locks}")
 
-    out: list[Package] = []
-    for r in authority:
-        for p in r.packages:
-            decl = declared.get(p.name)
-            if decl:
-                group = decl[0].group if decl[0].group is not None else p.group
-                p = replace(p, direct=True, group=group, extras=p.extras | decl[0].extras)
-            out.append(p)
+    out = [p for r in authority for p in _with_declarations(r, declared)]
 
     resolved = {p.name for p in out}
     sources = ", ".join(r.source for r in authority)

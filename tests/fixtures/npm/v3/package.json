@@ -1,0 +1,17 @@
+{
+  "name": "demo-web",
+  "version": "1.0.0",
+  "workspaces": ["packages/ui"],
+  "dependencies": {
+    "express": "^4.17.0",
+    "lodash": "4.17.15",
+    "my-utils": "github:acme/my-utils",
+    "underscore-alias": "npm:underscore@1.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "~20.1"
+  },
+  "optionalDependencies": {
+    "fsevents": "*"
+  }
+}

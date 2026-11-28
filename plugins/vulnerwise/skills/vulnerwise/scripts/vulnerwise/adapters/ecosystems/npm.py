@@ -29,6 +29,7 @@ from vulnerwise.adapters.ecosystems.semver import (
     set_matches,
 )
 from vulnerwise.domain.ecosystem import Ecosystem
+from vulnerwise.domain.package import PinKind, Version
 from vulnerwise.domain.versioning import Interval
 
 _OP = re.compile(r"(<=|>=|<|>|=|~>|~|\^)\s+")
@@ -156,6 +157,36 @@ def comparator_sets(spec: str) -> list[tuple[Comparator, ...]] | None:
     return [s for s in sets if s is not None]
 
 
+_NO_VERSION = frozenset({"", "*", "x", "X", "latest"})
+
+
+def npm_version_from_spec(spec: str | None) -> Version:
+    """Classify a dependency range from ``package.json``.
+
+    PINNED only for one exact version (``4.17.15``, ``=4.17.15``, ``v4.17.15``).
+    Any valid node-semver range is FLOATING. Empty, ``*`` and dist-tags such as
+    ``latest`` are UNKNOWN, like a Python dependency without a specifier, and so
+    are sources that are not versions at all: ``git+https://...``,
+    ``github:user/repo``, ``file:../x``, ``workspace:*`` and ``npm:other@1.0``
+    aliases.
+
+    Example:
+        >>> npm_version_from_spec("^4.17.0").pin.value, npm_version_from_spec("=4.17.15").exact
+        ('floating', '4.17.15')
+        >>> npm_version_from_spec("github:lodash/lodash").pin.value
+        'unknown'
+    """
+    text = (spec or "").strip()
+    if text in _NO_VERSION or ":" in text or "/" in text:
+        return Version(text, PinKind.UNKNOWN)
+    exact = NPM.parse(text)
+    if exact is not None:
+        return Version(text, PinKind.PINNED, str(exact))
+    if NPM.interval(text) is not None:
+        return Version(text, PinKind.FLOATING)
+    return Version(text, PinKind.UNKNOWN)
+
+
 class NpmRules:
     """`EcosystemRules` for npm. Stateless; use the shared `NPM` instance."""
 
@@ -189,4 +220,4 @@ class NpmRules:
 
 NPM = NpmRules()
 
-__all__ = ["NPM", "NpmRules", "comparator_sets"]
+__all__ = ["NPM", "NpmRules", "comparator_sets", "npm_version_from_spec"]
