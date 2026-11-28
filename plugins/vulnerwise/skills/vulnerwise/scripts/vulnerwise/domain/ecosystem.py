@@ -22,6 +22,9 @@ class Ecosystem(enum.StrEnum):
     """
 
     PYPI = "PyPI"
+    NPM = "npm"
+    CRATES_IO = "crates.io"
+    GO = "Go"
 
 
 def normalize_name(ecosystem: Ecosystem, name: str) -> str:

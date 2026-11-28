@@ -231,7 +231,7 @@ Result (2026-11-28), one commit:
 - The example's JSON report is identical to 0.1.0's apart from `packages[].ecosystem`; the English and Portuguese Markdown reports are byte-identical.
 - Left for stage 13: `remediation.py` still compares fixes with `packaging` directly (it only emits pip/poetry/uv commands today).
 
-### Stage 11: SemVer, Cargo and Go version schemes (pure code, no reader)
+### Stage 11: SemVer, Cargo and Go version schemes (pure code, no reader) ✅
 
 - `npm.py`: SemVer 2.0 ordering (pre-release rules), node-semver ranges (`^`, `~`, x-ranges, hyphen, `||`, comparators).
 - `cargo.py`: SemVer ordering, Cargo requirements (bare `1.2` = `^1.2`, `~`, `*`, `=`, comma = AND).
@@ -239,6 +239,15 @@ Result (2026-11-28), one commit:
 - Table-driven tests plus doctests, with cases from each grammar's documentation; a property test that the hull always contains the real range.
 
 Done when: each scheme passes its tests; nothing uses it yet.
+
+Result (2026-11-28):
+- `adapters/ecosystems/semver.py`: `SemVer` (semver.org section 11 precedence; build metadata ignored; display prefix for Go), `Partial` versions with wildcards, primitive `Comparator` sets with `set_interval`/`set_matches`, and `hull` for `||` unions (empty when nothing can match).
+- `npm.py` (`NPM`): node-semver desugaring, checked against every example of the node-semver README; `||` becomes its hull; leading `v`/`=` accepted.
+- `cargo.py` (`CARGO`): Cargo requirements per the Cargo reference (bare = caret, `~`, `*`/`1.*`, comparisons with partial versions, comma = AND); `!=` and wildcards with an operator are rejected.
+- `go.py` (`GO`): `v` optional on input and shown on output (OSV omits it), `+incompatible`, pseudo-versions ordered by SemVer precedence; a Go "range" is the single selected version.
+- `Ecosystem` gains `NPM`, `CRATES_IO`, `GO`. `cli.py` still passes only `PYPI`, so nothing uses the new rules yet.
+- Pre-release restrictions of npm and Cargo are not applied, by design (D2): `matches` may allow more than the manager would, never less.
+- `tests/test_ecosystems.py`: 126 tests, including a property test over 108 versions × 35 ranges that every allowed version lies inside the interval. A mutation of npm's `^0.0.x` upper bound was caught. 367 tests pass.
 
 ### Stage 12: OSV for npm, crates.io and Go
 
