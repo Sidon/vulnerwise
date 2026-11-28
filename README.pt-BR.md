@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Plugin do Claude Code que responde uma pergunta sobre um projeto Python ou npm: **quais dependências têm vulnerabilidades conhecidas, qual o risco de cada uma e o que exatamente devo mudar?**
+Plugin do Claude Code que responde uma pergunta sobre um projeto Python, npm ou Rust: **quais dependências têm vulnerabilidades conhecidas, qual o risco de cada uma e o que exatamente devo mudar?**
 
 A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida, indicação de exploração e nota EPSS vem de uma fonte identificada, com a data da consulta. Quando não é possível saber algo, o relatório diz isso:
 
@@ -12,7 +12,7 @@ A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida, indicaçã
 
 O vulnerwise não tenta cobrir todos os formatos de lockfile; o [osv-scanner](https://github.com/google/osv-scanner) já faz isso. Ele é a camada que transforma dados de vulnerabilidade numa resposta que um agente pode dar sem exagerar. Objetivos e design em [docs/PROPOSAL.md](docs/PROPOSAL.md) (em inglês).
 
-Estado: v0.1.0 publicada para Python; o suporte a npm está no `main` para a próxima versão. Cargo, Go e SBOMs CycloneDX estão no [roadmap](docs/PROPOSAL.md#roadmap).
+Estado: v0.1.0 publicada para Python; o suporte a npm e Cargo está no `main` para a próxima versão. Go e SBOMs CycloneDX estão no [roadmap](docs/PROPOSAL.md#roadmap).
 
 ## Instalação
 
@@ -151,8 +151,9 @@ O relatório completo continua com todos os achados e seus detalhes, as dependê
 - `setup.cfg` e `setup.py`, este lido estaticamente com `ast` (nunca executado)
 - saída do `pip freeze`
 - npm: `package-lock.json` e `npm-shrinkwrap.json` (lockfile v1, v2 e v3, inclusive cópias aninhadas) e `package.json`
+- Cargo: `Cargo.lock` e `Cargo.toml` (tabelas de dev, build e target, dependências renomeadas e de workspace; membros do workspace são cobertos pelo lock da raiz)
 
-Em cada diretório e ecossistema, o `pip freeze` prevalece sobre o lock file, que prevalece sobre as declarações; um `package-lock.json` nunca se sobrepõe aos manifestos Python ao lado dele. Ambientes virtuais, `node_modules` e diretórios de build são ignorados. O uso provável só é verificado para pacotes Python; achados npm aparecem como "não verificado". `examples/vulnerable-node` é um projeto npm para testar.
+Em cada diretório e ecossistema, o `pip freeze` prevalece sobre o lock file, que prevalece sobre as declarações; um `package-lock.json` nunca se sobrepõe aos manifestos Python ao lado dele. Ambientes virtuais, `node_modules`, diretórios de build e diretórios marcados como cache, como o `target/` do Cargo, são ignorados. O uso provável só é verificado para pacotes Python; os demais achados aparecem como "não verificado". `examples/vulnerable-node` e `examples/vulnerable-rust` são projetos para testar.
 
 ## Fontes, cache e modo offline
 

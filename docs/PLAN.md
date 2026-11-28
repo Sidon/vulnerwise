@@ -278,11 +278,19 @@ Result (2026-11-28), four commits:
 - Real run on 2026-11-28: exit 1, Critical, 61 confirmed vulnerabilities in 15 packages (minimist CVE-2021-44906 9.8, lodash, axios, express and transitive body-parser, qs, path-to-regexp...), 239 packages (5 direct), KEV none, EPSS 61/61 scored. The one "outside affected range" is debug 2.6.9, a second copy of `debug` whose version is the fix of the advisory OSV returned for debug 3.2.6: correct.
 - The Python example's reports stayed identical through 13a-13c; 13d changes only their title. 392 tests pass.
 
-### Stage 14: Cargo
+### Stage 14: Cargo ✅
 
 - Readers: `Cargo.lock` (pinned; `tomllib`), `Cargo.toml` (declared; workspace members).
 - Remediation: `cargo update -p <crate> --precise <version>`; for a direct dependency whose requirement excludes the fix, the `Cargo.toml` edit is stated.
 - `examples/vulnerable-rust/`, docs.
+
+Result (2026-11-28):
+- `adapters/manifests/cargo.py`: `Cargo.lock` (crates.io sources pinned; git and other registries unknown; workspace members and path crates skipped; several versions of a crate each a package) and `Cargo.toml` (dev, build and `[target.'cfg(...)']` tables; `package =` renames; path skipped; git and unresolved `workspace = true` unknown; `[workspace.dependencies]` used for the root). `cargo_version_from_spec`: only `=x.y.z` is pinned.
+- Found while testing the workspace fixture: a member's `Cargo.toml` below the root `Cargo.lock` became its own unit and repeated the root's findings. `resolve.WORKSPACE_LOCKS` (crates.io only) lets the root lock cover a member's declarations; Python is excluded on purpose (`docs/requirements.txt` below a `poetry.lock` is often installed on its own). Crates only members declare get the group `workspace`, and their upgrade is `cargo update --precise` with a note, since `cargo add` at the root would misplace them.
+- Changed while testing: `target/` is not added to `SKIP_DIRS` (a Python project may have a `target/` with code); instead `skip_dir` skips any directory with a `CACHEDIR.TAG`, which is how Cargo tags `target/`. Used by discovery and the import scan.
+- cargo commands: `cargo add` for direct crates (`--dev`/`--build`), `cargo update -p crate@current --precise target` for transitive ones; commands are ordered main, dev, build (npm too).
+- `examples/vulnerable-rust` (`Cargo.lock` from `cargo generate-lockfile`, no build). Real run: exit 1, Critical, 5 vulnerabilities in 4 crates (smallvec CVE-2021-25900 9.8, regex CVE-2022-24713 7.5, time CVE-2020-26235, chrono RUSTSEC-2020-0159 and RUSTSEC-2026-0543 without a fix).
+- The Python example's reports are unchanged apart from the stage 13 title. 400 tests pass.
 
 ### Stage 15: Go
 

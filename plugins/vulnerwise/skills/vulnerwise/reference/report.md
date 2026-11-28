@@ -8,7 +8,7 @@
 | Risk summary | Overall risk, dependency counts (direct/transitive, pinned/floating/unknown), confirmed, indeterminate, active exploitation, probable usage, unsafe code patterns (Bandit) and manifests read. |
 | Vulnerabilities in pinned versions | One row per package × vulnerability pair, sorted by risk, then KEV, then EPSS percentile, then CVSS. Followed by "Details" with the source summary, evaluation reason, risk reasons, EPSS with its model date, query date and links. |
 | Dependencies with no determined version | One row per dependency with a range (`>=`, `~=`, Poetry `^`) or no version: how many advisories the range allows, highest CVSS, how many are in KEV, and a suggested lower bound. |
-| How to remediate | Target version per package and commands for pip, poetry, uv and npm; marks the package manager detected in the project (`poetry.lock`, `uv.lock`, `package-lock.json`). npm commands keep dev and optional dependencies in their section; a transitive npm package gets `npm update` and, if that is not enough, an `overrides` entry. When a project spans several ecosystems, the tables gain an Ecosystem column. |
+| How to remediate | Target version per package and commands for pip, poetry, uv, npm and cargo; marks the package manager detected in the project (`poetry.lock`, `uv.lock`, `package-lock.json`, `Cargo.lock`). npm commands keep dev and optional dependencies in their section; a transitive npm package gets `npm update` and, if that is not enough, an `overrides` entry. Direct crates get `cargo add` (with `--dev`/`--build`); transitive ones and crates declared only by a workspace member get `cargo update -p crate@current --precise target`. When a project spans several ecosystems, the tables gain an Ecosystem column. |
 | Unsafe code patterns (Bandit) | Only with `--bandit`. High and medium severity in a table; low severity only counted. Does not change the dependency risk. |
 | Consulted sources | Status and query date of each source. |
 | Limitations and warnings | Fixed limitations and manifest-reading warnings (invalid lines, `-c`, dynamic dependencies). |
@@ -50,10 +50,10 @@ Machine-readable values are lowercase identifiers. Fields named `label` or `*_la
 | `degraded` | `true` if a required source failed |
 | `counts` | `packages`, `findings`, `affected`, `unresolved_packages`, `not_affected` |
 | `manifests[]` | `source`, `kind` (`declared`/`lock`/`environment`), `ecosystem`, `packages` (count) |
-| `packages[]` | `name`, `ecosystem` (OSV name: `PyPI` or `npm`), `spec`, `pin` (`pinned`/`floating`/`unknown`), `version`, `direct`, `group`, `evidence` |
+| `packages[]` | `name`, `ecosystem` (OSV name: `PyPI`, `npm` or `crates.io`), `spec`, `pin` (`pinned`/`floating`/`unknown`), `version`, `direct`, `group`, `evidence` |
 | `findings[]` | `package`, `id`, `aliases`, `cves`, `summary`, `status` (`affected`/`indeterminate`), `reason`, `fixed_version`, `cvss[]`, `risk` (`level`, `label`, `reasons`, `cvss`), `kev` (`listed`/`not_listed`/`unknown`), `epss` (`cve`, `score`, `percentile`, `date`, or `null`), `epss_checked` (`true` when EPSS was queried for every CVE of the finding), `usage` (`probable`/`not_found`/`unknown`), `usage_evidence`, `references`, `sources[]` (`name`, `url`, `retrieved_at`, `from_cache`) |
 | `unresolved[]` | `package`, `reason`, `max_cvss`, `kev_count`, `suggested_floor` and the full list of `findings` |
-| `remediation` | `upgrades[]` (`package`, `ecosystem`, `current`, `target`, `direct`, `fixes`, `without_fix`) and `commands` (`pip`, `poetry`, `uv`, `npm`; only the tools with something to upgrade) |
+| `remediation` | `upgrades[]` (`package`, `ecosystem`, `current`, `target`, `direct`, `fixes`, `without_fix`) and `commands` (`pip`, `poetry`, `uv`, `npm`, `cargo`; only the tools with something to upgrade) |
 | `code_issues[]` | `file`, `line`, `rule`, `title`, `severity`, `confidence`, `text`, `cwe`, `url` |
 | `sources[]` | `name`, `state` (`ok`, `cached`, `stale`, `partial`, `unavailable`, `skipped`), `label`, `detail`, `url`, `retrieved_at`, `required`, `degraded` |
 | `warnings`, `limitations` | Manifest-reading warnings and fixed limitations |

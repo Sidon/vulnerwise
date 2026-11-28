@@ -1,0 +1,14 @@
+[package]
+name = "vulnerable-rust"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Deliberately vulnerable dependencies for trying vulnerwise. Do not deploy."
+
+[dependencies]
+time = "=0.1.43"
+smallvec = "=1.6.0"
+regex = "=1.5.4"
+
+[dev-dependencies]
+chrono = "=0.4.19"
