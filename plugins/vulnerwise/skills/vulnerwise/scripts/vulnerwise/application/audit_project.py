@@ -35,9 +35,11 @@ from vulnerwise.domain.report import (
     SourceState,
     SourceStatus,
     UnresolvedPackage,
+    suggest_floor,
 )
 from vulnerwise.domain.status import KevStatus, Status, Usage
 from vulnerwise.domain.vulnerability import Vulnerability
+from vulnerwise.ports.ecosystem_rules import EcosystemRules
 from vulnerwise.ports.manifest_reader import ManifestResult
 from vulnerwise.ports.vulnerability_source import (
     CodeAnalyzer,
@@ -65,6 +67,8 @@ class AuditProject:
 
     Args:
         sources: Advisory sources, queried in order (OSV.dev, then pip-audit).
+        rules: Version rules, one per supported ecosystem. A package whose
+            ecosystem has none is reported as indeterminate.
         kev: Exploitation catalog (CISA KEV). Without it, KEV stays "not queried".
         epss: Exploitation prediction (FIRST EPSS).
         severity: CVSS provider for findings without a score (NVD).
@@ -77,6 +81,7 @@ class AuditProject:
         self,
         sources: Sequence[VulnerabilitySource],
         *,
+        rules: Sequence[EcosystemRules],
         kev: ExploitCatalog | None = None,
         epss: ExploitPrediction | None = None,
         severity: SeverityProvider | None = None,
@@ -85,6 +90,7 @@ class AuditProject:
         clock: Callable[[], datetime] = _now,
     ) -> None:
         self._sources = sources
+        self._rules = {r.ecosystem: r for r in rules}
         self._kev = kev
         self._epss = epss
         self._severity = severity
@@ -179,12 +185,20 @@ class AuditProject:
             by_pkg[(v.ecosystem, v.package)].append(v)
         return by_pkg
 
-    @staticmethod
     def _evaluate(
-        packages: Sequence[Package], vulns: dict[tuple[Ecosystem, str], list[Vulnerability]]
+        self, packages: Sequence[Package], vulns: dict[tuple[Ecosystem, str], list[Vulnerability]]
     ) -> list[Finding]:
         """Evaluate every package against every advisory of its name and ecosystem."""
-        return [evaluate(p, v) for p in packages for v in vulns.get((p.ecosystem, p.name), [])]
+        out: list[Finding] = []
+        for p in packages:
+            scheme = self._rules.get(p.ecosystem)
+            for v in vulns.get((p.ecosystem, p.name), []):
+                if scheme is None:
+                    reason = f"no version rules for the {p.ecosystem.value} ecosystem"
+                    out.append(Finding(p, v, Status.INDETERMINATE, reason))
+                else:
+                    out.append(evaluate(p, v, scheme))
+        return out
 
     # -- enrichment ------------------------------------------------------------
 
@@ -284,10 +298,7 @@ class AuditProject:
 
     # -- grouping --------------------------------------------------------------
 
-    @staticmethod
-    def _split(
-        findings: list[Finding],
-    ) -> tuple[list[Finding], list[UnresolvedPackage], int]:
+    def _split(self, findings: list[Finding]) -> tuple[list[Finding], list[UnresolvedPackage], int]:
         """Separate pinned findings from those of floating or unknown versions.
 
         Returns:
@@ -305,9 +316,11 @@ class AuditProject:
                 main.append(f)
             else:
                 grouped[f.package].append(f)
-        unresolved = [
-            UnresolvedPackage(pkg, tuple(sorted(fs, key=Finding.sort_key)))
-            for pkg, fs in grouped.items()
-        ]
+        unresolved: list[UnresolvedPackage] = []
+        for pkg, fs in grouped.items():
+            ordered = tuple(sorted(fs, key=Finding.sort_key))
+            scheme = self._rules.get(pkg.ecosystem)
+            floor = suggest_floor(ordered, scheme) if scheme is not None else None
+            unresolved.append(UnresolvedPackage(pkg, ordered, floor))
         unresolved.sort(key=lambda u: (-(u.max_cvss or -1.0), -u.kev_count, u.package.name))
         return main, unresolved, not_affected

@@ -4,6 +4,7 @@ from typing import Any
 
 from conftest import cvss
 from fakes import NOW, FakeEpss, FakeKev, FakeSeverity, FakeSource, FakeUsage
+from vulnerwise.adapters.ecosystems.pypi import PYPI, version_from_spec
 from vulnerwise.application import AuditProject, resolve
 from vulnerwise.domain import (
     AffectedRange,
@@ -35,7 +36,7 @@ def vuln(id: str, package: str, fixed: str, *aliases: str, **kw: Any) -> Vulnera
 
 
 def manifest(source: str, kind: ManifestKind, *pkgs: tuple[str, str]) -> ManifestResult:
-    version = Version.locked if kind is not ManifestKind.DECLARED else Version.from_spec
+    version = Version.locked if kind is not ManifestKind.DECLARED else version_from_spec
     return ManifestResult(
         source,
         kind,
@@ -48,7 +49,7 @@ DJANGO_VULN = vuln("PYSEC-2021-1", "django", "3.2.20", "CVE-2021-1", cvss=(V98,)
 
 
 def audit(*sources: FakeSource, **kw: object) -> AuditProject:
-    return AuditProject(list(sources), clock=lambda: NOW, **kw)  # type: ignore[arg-type]
+    return AuditProject(list(sources), rules=[PYPI], clock=lambda: NOW, **kw)  # type: ignore[arg-type]
 
 
 # --- manifest resolution -----------------------------------------------------
@@ -58,7 +59,7 @@ def test_lock_wins_over_declaration_and_inherits_direct_and_group() -> None:
     decl = ManifestResult(
         "pyproject.toml",
         ManifestKind.DECLARED,
-        [Package("Django", Version.from_spec(">=3.0"), "pyproject.toml", group="web")],
+        [Package("Django", version_from_spec(">=3.0"), "pyproject.toml", group="web")],
     )
     lock = manifest("poetry.lock", ManifestKind.LOCK, ("django", "3.2.5"), ("sqlparse", "0.4.1"))
     packages, warnings = resolve([decl, lock])

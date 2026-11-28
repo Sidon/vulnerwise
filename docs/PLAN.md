@@ -211,7 +211,7 @@ Done when: tests pass with only additions, and the example report is identical a
 
 Result (2026-11-28): `domain/ecosystem.py` with `Ecosystem(StrEnum)`, values named as OSV names them (`PyPI` only). The field is on `Package`, `Query` and `Vulnerability`, PyPI by default; `merge` keys on `(ecosystem, package, id)`; the application groups advisories by `(ecosystem, name)`; OSV queries and filters by the package's ecosystem, and PyPI cache keys keep their v0.1 form. The suite passed unchanged; 1 test added and 1 assertion. The example JSON report (offline, same cache) is identical to 0.1.0's apart from `packages[].ecosystem`. Still to test once a second ecosystem exists (stage 12): same name in two ecosystems is never merged or matched.
 
-### Stage 10: the `EcosystemRules` port, PyPI behind it (no behaviour change)
+### Stage 10: the `EcosystemRules` port, PyPI behind it (no behaviour change) ✅
 
 The riskiest refactor, alone, with no new ecosystem.
 
@@ -220,6 +220,16 @@ The riskiest refactor, alone, with no new ecosystem.
 - 10c Test: no module under `domain/` imports `packaging`.
 
 Done when: the example report is identical; all existing tests pass unchanged.
+
+Result (2026-11-28), one commit:
+- `domain/versioning.py`: `VersionKey` and `VersionScheme` protocols (`grammar`, `parse`, `interval`, `matches`) and the generic `Bound`/`Interval`. The domain owns the abstraction it needs; `ports/ecosystem_rules.py` adds `ecosystem` to it as `EcosystemRules`.
+- `adapters/ecosystems/pypi.py`: `PYPI` rules (PEP 440 via `packaging`), `spec_interval` and `version_from_spec`, moved unchanged from the domain. Readers call `version_from_spec`.
+- `AffectedRange.contains`, `Vulnerability.affects`/`first_fix_after` and `evaluate` take the scheme. `UnresolvedPackage.suggested_floor` is now a field filled by the application with `suggest_floor`. `AuditProject` takes `rules=[...]`; a package whose ecosystem has no rules is indeterminate. The "not PEP 440" reason now comes from `scheme.grammar`.
+- PEP 503 name normalisation is a stdlib one-liner in `domain/ecosystem.py` (`normalize_name`), tested against `canonicalize_name` on ten names. This departs from D1 on one point: names are normalised in the domain, not in the port, because the rule is pure and `Package` normalises on creation.
+- `tests/test_architecture.py`: no domain module imports `packaging`, ports, adapters or the application.
+- Tests: only call sites changed (`rules=[PYPI]`, `version_from_spec`, an `evaluate` wrapper); one assertion rewritten to an equivalent expression (`PYPI.parse(v.exact)` for the removed `Version.parsed()`). 241 pass.
+- The example's JSON report is identical to 0.1.0's apart from `packages[].ecosystem`; the English and Portuguese Markdown reports are byte-identical.
+- Left for stage 13: `remediation.py` still compares fixes with `packaging` directly (it only emits pip/poetry/uv commands today).
 
 ### Stage 11: SemVer, Cargo and Go version schemes (pure code, no reader)
 

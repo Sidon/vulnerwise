@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from vulnerwise.adapters.ecosystems.pypi import version_from_spec
 from vulnerwise.adapters.manifests._common import find_line, rel, requirement_to_package
 from vulnerwise.adapters.manifests.poetry_spec import poetry_to_pep440
 from vulnerwise.domain.package import Package, PinKind, Version
@@ -125,4 +126,4 @@ class PyprojectReader:
         converted = poetry_to_pep440(spec)
         if converted is None:
             return Version(spec, PinKind.UNKNOWN)
-        return Version.from_spec(converted)
+        return version_from_spec(converted)

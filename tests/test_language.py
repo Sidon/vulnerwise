@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from test_sources import Clock, FakeTransport, fetcher, load, osv_transport
+from vulnerwise.adapters.ecosystems.pypi import PYPI
 from vulnerwise.adapters.infra.usage import ImportScanner
 from vulnerwise.adapters.sources.kev import KEV_URL, KevCatalog
 from vulnerwise.adapters.sources.nvd import NvdSeverity
@@ -64,7 +65,8 @@ def recorded_audit(cache: Path) -> object:
     def build(args: argparse.Namespace) -> AuditProject:
         f = fetcher(cache, Clock())
         return AuditProject(
-            [OsvSource(osv_transport(), f)],
+            rules=[PYPI],
+            sources=[OsvSource(osv_transport(), f)],
             kev=KevCatalog(FakeTransport(gets={KEV_URL: load("kev.json")}), f),
             severity=NvdSeverity(FakeTransport(), f),
             usage=ImportScanner(Path(args.path)),

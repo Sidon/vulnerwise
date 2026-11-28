@@ -4,7 +4,8 @@ from collections.abc import Callable
 
 import pytest
 
-from vulnerwise.domain import AffectedRange, CvssScore, Package, Version, Vulnerability
+from vulnerwise.adapters.ecosystems.pypi import version_from_spec
+from vulnerwise.domain import AffectedRange, CvssScore, Package, Vulnerability
 
 VulnFactory = Callable[..., Vulnerability]
 
@@ -27,7 +28,7 @@ def make_vuln() -> VulnFactory:
 
 
 def pkg(spec: str, name: str = "demo") -> Package:
-    return Package(name=name, version=Version.from_spec(spec), source="requirements.txt", line=1)
+    return Package(name=name, version=version_from_spec(spec), source="requirements.txt", line=1)
 
 
 def cvss(vector: str, score: float | None, source: str = "OSV") -> CvssScore:

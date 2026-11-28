@@ -15,6 +15,7 @@ from typing import Any
 
 from packaging.utils import canonicalize_name
 
+from vulnerwise.adapters.ecosystems.pypi import version_from_spec
 from vulnerwise.adapters.manifests._common import find_line, rel
 from vulnerwise.domain.package import Package, PinKind, Version
 from vulnerwise.ports.manifest_reader import ManifestKind, ManifestResult
@@ -160,7 +161,7 @@ class PipfileLockReader:
                 elif spec.startswith("=="):
                     ver = Version.locked(spec[2:])
                 else:
-                    ver = Version.from_spec(spec)
+                    ver = version_from_spec(spec)
                 result.packages.append(
                     Package(
                         name,

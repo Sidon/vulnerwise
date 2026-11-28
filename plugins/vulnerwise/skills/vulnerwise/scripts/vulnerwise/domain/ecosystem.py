@@ -8,6 +8,9 @@ records are only compared or merged within one ecosystem.
 from __future__ import annotations
 
 import enum
+import re
+
+_PEP503 = re.compile(r"[-_.]+")
 
 
 class Ecosystem(enum.StrEnum):
@@ -19,3 +22,18 @@ class Ecosystem(enum.StrEnum):
     """
 
     PYPI = "PyPI"
+
+
+def normalize_name(ecosystem: Ecosystem, name: str) -> str:
+    """Normalise a package name so that equivalent spellings compare equal.
+
+    PyPI follows PEP 503: ``-``, ``_`` and ``.`` are equivalent and case does not
+    matter. Other ecosystems keep the name as written.
+
+    Example:
+        >>> normalize_name(Ecosystem.PYPI, "Ruamel.YAML_clib")
+        'ruamel-yaml-clib'
+    """
+    if ecosystem is Ecosystem.PYPI:
+        return _PEP503.sub("-", name).lower()
+    return name

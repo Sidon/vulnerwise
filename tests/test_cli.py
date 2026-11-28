@@ -9,6 +9,7 @@ import pytest
 
 from conftest import cvss
 from fakes import NOW, FakeKev, FakeSource
+from vulnerwise.adapters.ecosystems.pypi import PYPI
 from vulnerwise.application import AuditProject
 from vulnerwise.cli import EXIT_AFFECTED, EXIT_ERROR, EXIT_INCOMPLETE, EXIT_OK, main
 from vulnerwise.domain import AffectedRange, Vulnerability
@@ -23,7 +24,9 @@ DJANGO = Vulnerability(
 
 def factory(*vulns: Vulnerability) -> object:
     def build(_: argparse.Namespace) -> AuditProject:
-        return AuditProject([FakeSource(vulns=list(vulns))], kev=FakeKev(), clock=lambda: NOW)
+        return AuditProject(
+            rules=[PYPI], sources=[FakeSource(vulns=list(vulns))], kev=FakeKev(), clock=lambda: NOW
+        )
 
     return build
 

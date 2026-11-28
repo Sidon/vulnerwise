@@ -4,6 +4,7 @@ Each port is a `typing.Protocol`. Adapters implement them structurally, without
 inheriting, and `vulnerwise.cli` wires them together. Tests replace them with fakes.
 """
 
+from vulnerwise.ports.ecosystem_rules import EcosystemRules
 from vulnerwise.ports.manifest_reader import ManifestKind, ManifestReader, ManifestResult
 from vulnerwise.ports.report_writer import ReportWriter
 from vulnerwise.ports.vulnerability_source import (
@@ -19,6 +20,7 @@ from vulnerwise.ports.vulnerability_source import (
 
 __all__ = [
     "CodeAnalyzer",
+    "EcosystemRules",
     "ExploitCatalog",
     "ExploitPrediction",
     "ManifestKind",

@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from vulnerwise.adapters.ecosystems.pypi import PYPI, version_from_spec
 from vulnerwise.adapters.infra.cache import CachedFetcher, JsonFileCache, combine_states
 from vulnerwise.adapters.infra.http import NetworkError, OfflineTransport, UrllibTransport
 from vulnerwise.adapters.sources.epss import EPSS_URL, EpssPrediction, chunks, parse_epss
@@ -18,7 +19,7 @@ from vulnerwise.adapters.sources.nvd import NvdSeverity, parse_nvd
 from vulnerwise.adapters.sources.osv import OSV_API, OsvSource, parse_osv
 from vulnerwise.adapters.sources.pip_audit import PipAuditSource, parse_pip_audit
 from vulnerwise.application import AuditProject
-from vulnerwise.domain import AffectedRange, Ecosystem, Package, RiskLevel, Status, Version
+from vulnerwise.domain import AffectedRange, Ecosystem, Package, RiskLevel, Status
 from vulnerwise.domain.report import SourceState
 from vulnerwise.ports import ManifestKind, ManifestResult, Query
 
@@ -408,12 +409,15 @@ def test_end_to_end_with_recorded_responses(tmp_path: Path) -> None:
     f = fetcher(tmp_path, clock)
     kev_transport = FakeTransport(gets={KEV_URL: load("kev.json")})
     audit = AuditProject(
-        [OsvSource(osv_transport(), f)], kev=KevCatalog(kev_transport, f), clock=clock
+        rules=[PYPI],
+        sources=[OsvSource(osv_transport(), f)],
+        kev=KevCatalog(kev_transport, f),
+        clock=clock,
     )
     m = ManifestResult(
         "requirements.txt",
         ManifestKind.DECLARED,
-        [Package("PyYAML", Version.from_spec("==5.3"), "requirements.txt", line=1)],
+        [Package("PyYAML", version_from_spec("==5.3"), "requirements.txt", line=1)],
     )
     report = audit.run("demo", [m])
     [finding] = report.findings
@@ -455,7 +459,8 @@ def test_pip_audit_partial_when_one_batch_fails() -> None:
 def test_end_to_end_with_epss(tmp_path: Path) -> None:
     f = fetcher(tmp_path, Clock())
     audit = AuditProject(
-        [OsvSource(osv_transport(), f)],
+        rules=[PYPI],
+        sources=[OsvSource(osv_transport(), f)],
         kev=KevCatalog(FakeTransport(gets={KEV_URL: load("kev.json")}), f),
         epss=EpssPrediction(
             FakeTransport(gets={epss_url(["CVE-2020-1747"]): load("epss.json")}), f
@@ -464,7 +469,7 @@ def test_end_to_end_with_epss(tmp_path: Path) -> None:
     m = ManifestResult(
         "requirements.txt",
         ManifestKind.DECLARED,
-        [Package("PyYAML", Version.from_spec("==5.3"), "requirements.txt", line=1)],
+        [Package("PyYAML", version_from_spec("==5.3"), "requirements.txt", line=1)],
     )
     report = audit.run("demo", [m])
     [finding] = report.findings

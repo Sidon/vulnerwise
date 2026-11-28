@@ -30,7 +30,7 @@ CLAUDE_CONFIG_DIR=$(mktemp -d) sh -c 'claude plugin marketplace add "$PWD" && cl
 
 - Two plugin manifests describe the same plugin: `.claude-plugin/plugin.json` (Claude Code) and `plugin.json` (Agent Plugins 1.0, read by Copilot and Antigravity). Change both together; a test checks they agree with `__version__`.
 - Only `plugins/vulnerwise/` is copied on install. Keep tests, examples, caches and virtualenvs outside it. Tool caches go to `.cache/`, and the root `conftest.py` disables bytecode writing.
-- Hexagonal: `domain/` has no I/O. Adapters implement `ports/`, and `cli.py` is the only composition root.
+- Hexagonal: `domain/` has no I/O and imports only the standard library and itself (no `packaging`; `tests/test_architecture.py` enforces it). Version grammars are adapters in `adapters/ecosystems/` behind `VersionScheme`/`EcosystemRules`. Adapters implement `ports/`, and `cli.py` is the only composition root.
 - Runtime dependencies are the standard library plus `packaging`. Python 3.11+.
 - Tests never touch the network. New sources get a fake transport plus a real response recorded into `tests/fixtures/`.
 

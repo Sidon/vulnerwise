@@ -12,14 +12,12 @@ import enum
 from dataclasses import dataclass
 from datetime import datetime
 
-from packaging.version import InvalidVersion
-from packaging.version import Version as PkgVersion
-
 from vulnerwise.domain.code_issue import CodeIssue
 from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.package import Package, PinKind
 from vulnerwise.domain.risk import RiskLevel, overall_risk
 from vulnerwise.domain.status import KevStatus
+from vulnerwise.domain.versioning import VersionKey, VersionScheme
 
 
 class SourceState(enum.Enum):
@@ -92,10 +90,13 @@ class UnresolvedPackage:
     Attributes:
         package: The dependency (floating or unknown version).
         findings: Its indeterminate findings, sorted by priority.
+        suggested_floor: Lower bound that clears every finding (see
+            `suggest_floor`), or None when there is none.
     """
 
     package: Package
     findings: tuple[Finding, ...]
+    suggested_floor: str | None = None
 
     @property
     def reason(self) -> str:
@@ -119,23 +120,28 @@ class UnresolvedPackage:
         """Number of findings with a CVE in CISA KEV."""
         return sum(f.kev is KevStatus.LISTED for f in self.findings)
 
-    @property
-    def suggested_floor(self) -> str | None:
-        """Lower bound that clears every finding: the highest fixed version.
 
-        Returns:
-            The version, or None when any finding has no published fix or a fixed
-            version is not valid PEP 440 (no bound is better than a wrong one).
-        """
-        fixes: list[PkgVersion] = []
-        for f in self.findings:
-            if f.fixed_version is None:
-                return None
-            try:
-                fixes.append(PkgVersion(f.fixed_version))
-            except InvalidVersion:
-                return None
-        return str(max(fixes)) if fixes else None
+def suggest_floor(findings: tuple[Finding, ...], scheme: VersionScheme) -> str | None:
+    """Lower bound that clears every finding: the highest fixed version.
+
+    Args:
+        findings: The indeterminate findings of one dependency.
+        scheme: The version grammar of its ecosystem.
+
+    Returns:
+        The version, as `scheme` normalises it, or None when any finding has no
+        published fix or a fixed version cannot be parsed (no bound is better than
+        a wrong one).
+    """
+    fixes: list[VersionKey] = []
+    for f in findings:
+        if f.fixed_version is None:
+            return None
+        fix = scheme.parse(f.fixed_version)
+        if fix is None:
+            return None
+        fixes.append(fix)
+    return str(max(fixes)) if fixes else None
 
 
 @dataclass(frozen=True)

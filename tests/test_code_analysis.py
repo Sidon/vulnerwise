@@ -9,6 +9,7 @@ import pytest
 
 from conftest import cvss
 from fakes import NOW, FakeKev, FakeSource
+from vulnerwise.adapters.ecosystems.pypi import PYPI
 from vulnerwise.adapters.infra.bandit import BanditAnalyzer, parse_bandit
 from vulnerwise.adapters.infra.usage import ImportScanner, candidate_modules, venv_import_names
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
@@ -215,7 +216,8 @@ def test_report_shows_usage_and_code_issues(project: Path) -> None:
         ],
     )
     audit = AuditProject(
-        [FakeSource(vulns=vulns)],
+        rules=[PYPI],
+        sources=[FakeSource(vulns=vulns)],
         kev=FakeKev(),
         usage=ImportScanner(project),
         code=StaticAnalyzer(project),

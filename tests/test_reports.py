@@ -6,6 +6,7 @@ from typing import Any
 
 from conftest import cvss
 from fakes import NOW, FakeEpss, FakeKev, FakeSource
+from vulnerwise.adapters.ecosystems.pypi import PYPI, version_from_spec
 from vulnerwise.adapters.reports import remediation
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
 from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
@@ -45,11 +46,12 @@ def report(kev: FakeKev | None = None, state: SourceState = SourceState.OK) -> A
     reqs = ManifestResult(
         "svc/requirements.txt",
         ManifestKind.DECLARED,
-        [Package("django", Version.from_spec(">=3.0"), "svc/requirements.txt", line=1)],
+        [Package("django", version_from_spec(">=3.0"), "svc/requirements.txt", line=1)],
         warnings=["svc/requirements.txt:3: invalid requirement ignored"],
     )
     audit = AuditProject(
-        [FakeSource(vulns=VULNS, state=state)],
+        rules=[PYPI],
+        sources=[FakeSource(vulns=VULNS, state=state)],
         kev=kev or FakeKev(frozenset({"CVE-2020-14343"})),
         clock=lambda: NOW,
     )
@@ -106,13 +108,15 @@ def test_markdown_degraded_banner_and_kev_unknown() -> None:
 
 
 def test_markdown_clean_report_never_says_safe() -> None:
-    clean = AuditProject([FakeSource()], kev=FakeKev(), clock=lambda: NOW).run(
+    clean = AuditProject(
+        rules=[PYPI], sources=[FakeSource()], kev=FakeKev(), clock=lambda: NOW
+    ).run(
         "demo",
         [
             ManifestResult(
                 "r.txt",
                 ManifestKind.DECLARED,
-                [Package("x", Version.from_spec("==1"), "r.txt")],
+                [Package("x", version_from_spec("==1"), "r.txt")],
             )
         ],
     )
@@ -149,11 +153,13 @@ def test_english_markdown_is_default_style() -> None:
 
 
 def test_english_clean_report_never_says_safe() -> None:
-    clean = AuditProject([FakeSource()], kev=FakeKev(), clock=lambda: NOW).run(
+    clean = AuditProject(
+        rules=[PYPI], sources=[FakeSource()], kev=FakeKev(), clock=lambda: NOW
+    ).run(
         "demo",
         [
             ManifestResult(
-                "r.txt", ManifestKind.DECLARED, [Package("x", Version.from_spec("==1"), "r.txt")]
+                "r.txt", ManifestKind.DECLARED, [Package("x", version_from_spec("==1"), "r.txt")]
             )
         ],
     )
@@ -166,7 +172,7 @@ def test_commands_list_each_package_once() -> None:
     root = ManifestResult(
         "requirements.txt",
         ManifestKind.DECLARED,
-        [Package("pyyaml", Version.from_spec("==5.3"), "requirements.txt", direct=True)],
+        [Package("pyyaml", version_from_spec("==5.3"), "requirements.txt", direct=True)],
     )
     service = ManifestResult(
         "service/uv.lock",
@@ -174,9 +180,9 @@ def test_commands_list_each_package_once() -> None:
         [Package("pyyaml", Version.locked("5.4"), "service/uv.lock", direct=False)],
     )
     vulns = [*VULNS, vuln("CVE-2099-2", "pyyaml", AffectedRange("5.4", "6.0"), cvss=(V53,))]
-    r = AuditProject([FakeSource(vulns=vulns)], kev=FakeKev(), clock=lambda: NOW).run(
-        "demo", [root, service]
-    )
+    r = AuditProject(
+        rules=[PYPI], sources=[FakeSource(vulns=vulns)], kev=FakeKev(), clock=lambda: NOW
+    ).run("demo", [root, service])
     assert {u.current for u in remediation.upgrades(r)} == {"5.3", "5.4"}
     cmds = remediation.commands(r)
     assert cmds["pip"] == ['pip install --upgrade "pyyaml>=6.0"']
@@ -191,9 +197,9 @@ def test_english_remediation_is_readable() -> None:
         "uv.lock", ManifestKind.LOCK, [Package("pyyaml", Version.locked("5.3"), "uv.lock")]
     )
     md = MarkdownEnglishReportWriter().render(
-        AuditProject([FakeSource(vulns=vulns)], kev=FakeKev(), clock=lambda: NOW).run(
-            "demo", [lock]
-        )
+        AuditProject(
+            rules=[PYPI], sources=[FakeSource(vulns=vulns)], kev=FakeKev(), clock=lambda: NOW
+        ).run("demo", [lock])
     )
     assert "and 3 more" in md
     assert "replacement.\n\n**pip**" in md
@@ -215,7 +221,10 @@ def _epss_report() -> AuditReport:
         ],
     )
     audit = AuditProject(
-        [FakeSource(vulns=[*VULNS, vuln("GHSA-aaaa-bbbb-cccc", "urllib3", AffectedRange("1.0"))])],
+        rules=[PYPI],
+        sources=[
+            FakeSource(vulns=[*VULNS, vuln("GHSA-aaaa-bbbb-cccc", "urllib3", AffectedRange("1.0"))])
+        ],
         kev=FakeKev(frozenset()),
         epss=epss,
         clock=lambda: NOW,

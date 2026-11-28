@@ -7,6 +7,7 @@ from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
 
+from vulnerwise.adapters.ecosystems.pypi import version_from_spec
 from vulnerwise.domain.package import Package, PinKind, Version
 
 
@@ -84,7 +85,7 @@ def requirement_to_package(
     if req.url:
         version = Version(spec=f"@ {req.url}", pin=PinKind.UNKNOWN)
     else:
-        version = Version.from_spec(str(req.specifier))
+        version = version_from_spec(str(req.specifier))
     pkg = Package(
         name=req.name,
         version=version,

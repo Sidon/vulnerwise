@@ -1,7 +1,14 @@
 import pytest
 
 from conftest import VulnFactory, pkg
-from vulnerwise.domain import AffectedRange, Status, evaluate
+from vulnerwise.adapters.ecosystems.pypi import PYPI
+from vulnerwise.domain import AffectedRange, Finding, Package, Status, Vulnerability
+from vulnerwise.domain import evaluate as _evaluate
+
+
+def evaluate(p: Package, v: Vulnerability) -> Finding:
+    return _evaluate(p, v, PYPI)
+
 
 BRANCHES = ((None, "3.2.20"), ("4.0", "4.1.10"))
 

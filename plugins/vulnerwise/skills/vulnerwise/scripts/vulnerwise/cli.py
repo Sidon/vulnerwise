@@ -21,6 +21,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from vulnerwise import __version__
+from vulnerwise.adapters.ecosystems.pypi import PYPI
 from vulnerwise.adapters.infra.bandit import BanditAnalyzer
 from vulnerwise.adapters.infra.cache import CachedFetcher, JsonFileCache, default_cache_dir
 from vulnerwise.adapters.infra.http import OfflineTransport, Transport, UrllibTransport
@@ -70,6 +71,7 @@ def build_audit(args: argparse.Namespace) -> AuditProject:
     root = Path(args.path).resolve()
     return AuditProject(
         sources,
+        rules=[PYPI],
         kev=KevCatalog(transport, fetcher),
         epss=None if args.no_epss else EpssPrediction(transport, fetcher),
         severity=severity,
