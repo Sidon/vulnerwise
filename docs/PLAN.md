@@ -25,14 +25,15 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 7 (docstrings) | Done: every public definition documented, 11 doctests |
 | Stage 8a (agent-neutral SKILL.md) | Done |
 | Stage 8b (universal install) | Done: tested in Codex CLI and Copilot CLI |
-| Tests | 209 pass (including 11 doctests) |
-| Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Making it public is stage 6 |
+| Stage 6 (release) | Done 2026-11-28: public repo, v0.1.0 released |
+| Tests | 210 pass (including 11 doctests) |
+| Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
 Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
 
 1. ~~Stage 8b~~ ✅ universal install for other agents.
-2. **Stage 6**: first public release (next; needs explicit approval).
-3. **Stage 8c**: native packages for Copilot, Cursor and Gemini/Antigravity.
+2. ~~Stage 6~~ ✅ first public release, v0.1.0 on 2026-11-28.
+3. **Stage 8c**: native packages for Copilot, Cursor and Gemini/Antigravity (next).
 4. **Pending**: SonarLint complexity refactor, before v0.2 at the latest.
 5. **v0.2**: more ecosystems (npm, Cargo, Go, SBOM), then **v0.3**.
 
@@ -111,7 +112,7 @@ Done. The workflow pins `actions/checkout` v7.0.1 and `astral-sh/setup-uv` v10.4
 
 Done when: CI is green on the first push (this happens in stage 6, so for now: the workflow runs locally with `act` or is reviewed line by line) and the licences are recorded.
 
-### Stage 6: first public release
+### Stage 6: first public release ✅
 
 Only after explicit approval, since it is outward-facing:
 
@@ -124,6 +125,8 @@ Only after explicit approval, since it is outward-facing:
 6. Check `npx skills add Sidon/vulnerwise` with the GitHub shorthand (stage 8b could only test the SSH URL while the repo was private).
 
 Done when: step 4 works from a fresh `CLAUDE_CONFIG_DIR`.
+
+Result (2026-11-28): commit history checked (only the GitHub noreply address, no secrets); repo made public; private vulnerability reporting enabled; description and topics updated; CI green on `cea8ff2`; tag `v0.1.0` and release https://github.com/Sidon/vulnerwise/releases/tag/v0.1.0. In a fresh `CLAUDE_CONFIG_DIR`, `claude plugin marketplace add Sidon/vulnerwise` and `claude plugin install vulnerwise@vulnerwise` installed 0.1.0 (only `.claude-plugin/` and `skills/`, no bytecode); the CLI run from the installed copy on `examples/vulnerable-project` gave exit 1, Critical, 166 findings, with the NVD notice. `npx skills add Sidon/vulnerwise` installed the skill with the GitHub shorthand. The `/plugin` form is the same command inside Claude Code and was not run separately.
 
 ### Stage 7: rich docstrings (before stage 6) ✅
 
