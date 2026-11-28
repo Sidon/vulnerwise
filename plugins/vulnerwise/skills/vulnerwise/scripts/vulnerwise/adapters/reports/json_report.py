@@ -133,7 +133,8 @@ def to_dict(report: AuditReport) -> dict[str, Any]:
             "not_affected": report.not_affected,
         },
         "manifests": [
-            {"source": m.source, "kind": m.kind, "packages": m.packages} for m in report.manifests
+            {"source": m.source, "kind": m.kind, "ecosystem": m.ecosystem, "packages": m.packages}
+            for m in report.manifests
         ],
         "packages": [_package(p) for p in report.packages],
         "findings": [_finding(f) for f in report.findings],
@@ -152,6 +153,7 @@ def to_dict(report: AuditReport) -> dict[str, Any]:
             "upgrades": [
                 {
                     "package": u.package,
+                    "ecosystem": u.ecosystem.value,
                     "current": u.current,
                     "target": u.target,
                     "direct": u.direct,

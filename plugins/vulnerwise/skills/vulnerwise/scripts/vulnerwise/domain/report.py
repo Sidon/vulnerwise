@@ -72,11 +72,19 @@ class SourceStatus:
 
 @dataclass(frozen=True)
 class ManifestInfo:
-    """A manifest that was read: path, kind (declared, lock, environment) and package count."""
+    """A manifest that was read: path, kind (declared, lock, environment) and package count.
+
+    Attributes:
+        source: Path relative to the project root.
+        kind: ``"declared"``, ``"lock"`` or ``"environment"``.
+        packages: Number of packages read.
+        ecosystem: OSV name of the manifest's ecosystem.
+    """
 
     source: str
     kind: str
     packages: int
+    ecosystem: str = "PyPI"
 
 
 @dataclass(frozen=True)

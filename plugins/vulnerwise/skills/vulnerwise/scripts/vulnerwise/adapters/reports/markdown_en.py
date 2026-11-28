@@ -13,6 +13,7 @@ from datetime import datetime
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
+from vulnerwise.adapters.reports._columns import ecosystem_column
 from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
 from vulnerwise.domain.ecosystem import Ecosystem
@@ -265,7 +266,8 @@ class MarkdownEnglishReportWriter:
             )
             for number, finding in enumerate(report.findings, start=1)
         ]
-        out += _table(header, rows)
+        ecos = [finding.package.ecosystem for finding in report.findings]
+        out += _table(*ecosystem_column(header, rows, ecos, report, 3, "Ecosystem"))
         if any(severity_divergence(finding.vulnerability.cvss) for finding in report.findings):
             out += ["", "† Sources disagree on severity; the highest score was used."]
         if any(finding.epss is not None for finding in report.findings):
@@ -345,7 +347,8 @@ class MarkdownEnglishReportWriter:
             )
             for item in report.unresolved
         ]
-        return [*out, *_table(header, rows), ""]
+        ecos = [u.package.ecosystem for u in report.unresolved]
+        return [*out, *_table(*ecosystem_column(header, rows, ecos, report, 1, "Ecosystem")), ""]
 
     def _remediation(self, report: AuditReport) -> list[str]:
         """Upgrade table and commands per package manager."""
@@ -364,7 +367,19 @@ class MarkdownEnglishReportWriter:
                 )
                 for item in upgrades
             ]
-            out += [*_table(("Package", "Current", "Upgrade to", "Fixes"), rows), ""]
+            out += [
+                *_table(
+                    *ecosystem_column(
+                        ("Package", "Current", "Upgrade to", "Fixes"),
+                        rows,
+                        [u.ecosystem for u in upgrades],
+                        report,
+                        1,
+                        "Ecosystem",
+                    )
+                ),
+                "",
+            ]
         no_fix = [item for item in upgrades if item.without_fix]
         for item in no_fix:
             out.append(

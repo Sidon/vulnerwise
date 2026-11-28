@@ -135,7 +135,8 @@ class AuditProject:
             project=project,
             generated_at=self._clock(),
             manifests=tuple(
-                ManifestInfo(m.source, m.kind.value, len(m.packages)) for m in manifests
+                ManifestInfo(m.source, m.kind.value, len(m.packages), m.ecosystem.value)
+                for m in manifests
             ),
             packages=tuple(packages),
             findings=tuple(sorted(main, key=Finding.sort_key)),

@@ -93,4 +93,84 @@ def test_python_commands_never_name_npm_packages() -> None:
     ups = {(u.ecosystem, u.package): u.target for u in remediation.upgrades(rep)}
     assert ups == {(Ecosystem.PYPI, "pyyaml"): "5.4", (NPM, "lodash"): "4.17.19"}
     cmds = remediation.commands(rep)
-    assert cmds and all("lodash" not in line for lines in cmds.values() for line in lines)
+    python = [line for tool in ("pip", "poetry", "uv") for line in cmds[tool]]
+    assert python and all("lodash" not in line for line in python)
+    assert cmds["npm"] == ['npm install "lodash@^4.17.19"']
+
+
+def _npm_report(*pkgs: Package) -> AuditReport:
+    vulns = [
+        Vulnerability(
+            f"CVE-{p.name}", p.name, ranges=(AffectedRange(None, "2.0.0"),), ecosystem=NPM
+        )
+        for p in pkgs
+    ]
+    lock = ManifestResult("package-lock.json", ManifestKind.LOCK, list(pkgs), ecosystem=NPM)
+    return AuditProject([FakeSource(vulns=vulns)], rules=ALL_RULES, clock=lambda: NOW).run(
+        "web", [lock]
+    )
+
+
+def test_npm_commands_by_group() -> None:
+    def pkg(name: str, direct: bool = True, group: str | None = None) -> Package:
+        return Package(
+            name, Version.locked("1.0.0"), "package-lock.json", direct, group=group, ecosystem=NPM
+        )
+
+    rep = _npm_report(
+        pkg("a"), pkg("b", group="dev"), pkg("c", group="optional"), pkg("d", group="peer"),
+        pkg("e", direct=False), pkg("f"),
+    )  # fmt: skip
+    assert remediation.commands(rep) == {
+        "npm": [
+            'npm install "a@^2.0.0" "f@^2.0.0"',
+            'npm install --save-dev "b@^2.0.0"',
+            'npm install --save-optional "c@^2.0.0"',
+            '# d is a peer dependency: raise its range in package.json to "^2.0.0"',
+            "npm update e  # transitive: if `npm ls e` still shows a version below 2.0.0, "
+            'add "overrides": {"e": "^2.0.0"} to package.json',
+        ]
+    }
+    assert remediation.detected_tools(rep) == ["npm"]
+
+
+def test_npm_target_is_the_highest_fix_over_copies() -> None:
+    old = Package("lodash", Version.locked("4.17.10"), "package-lock.json", False, ecosystem=NPM)
+    new = Package("lodash", Version.locked("4.17.15"), "package-lock.json", True, ecosystem=NPM)
+    vulns = [
+        Vulnerability("A", "lodash", ranges=(AffectedRange(None, "4.17.11"),), ecosystem=NPM),
+        Vulnerability("B", "lodash", ranges=(AffectedRange(None, "4.17.19"),), ecosystem=NPM),
+    ]
+    lock = ManifestResult("package-lock.json", ManifestKind.LOCK, [old, new], ecosystem=NPM)
+    rep = AuditProject([FakeSource(vulns=vulns)], rules=ALL_RULES, clock=lambda: NOW).run(
+        "web", [lock]
+    )
+    assert remediation.npm_commands(rep) == ['npm install "lodash@^4.17.19"']
+
+
+def test_ecosystem_column_only_in_mixed_projects() -> None:
+    mixed = MarkdownEnglishReportWriter().render(report())
+    assert "| # | Risk | Package | Ecosystem | Version |" in mixed
+    assert "| lodash | npm |" in mixed  # remediation table
+    assert "| Pacote | Ecossistema |" in MarkdownPortugueseReportWriter().render(report())
+    npm_only = MarkdownEnglishReportWriter().render(
+        _npm_report(Package("a", Version.locked("1.0.0"), "package-lock.json", ecosystem=NPM))
+    )
+    assert "Ecosystem" not in npm_only
+
+
+def test_json_lists_ecosystems() -> None:
+    import json
+
+    from vulnerwise.adapters.reports.json_report import JsonReportWriter
+
+    data = json.loads(JsonReportWriter().render(report()))
+    assert [(m["source"], m["ecosystem"]) for m in data["manifests"]] == [
+        ("requirements.txt", "PyPI"),
+        ("package-lock.json", "npm"),
+    ]
+    assert {(u["package"], u["ecosystem"]) for u in data["remediation"]["upgrades"]} == {
+        ("pyyaml", "PyPI"),
+        ("lodash", "npm"),
+    }
+    assert data["remediation"]["commands"]["npm"] == ['npm install "lodash@^4.17.19"']

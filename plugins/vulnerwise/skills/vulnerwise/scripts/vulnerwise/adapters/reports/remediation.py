@@ -1,4 +1,4 @@
-"""Remediation plan: a target version per package and commands for pip, poetry and uv.
+"""Remediation plan: a target version per package and commands for pip, poetry, uv and npm.
 
 The target is the highest of the minimum fixed versions of a package's findings, so
 one upgrade clears all of them. It is not checked against advisories that do not
@@ -18,7 +18,7 @@ from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.report import AuditReport
 from vulnerwise.domain.status import Status
 
-TOOLS = ("pip", "poetry", "uv")
+TOOLS = ("pip", "poetry", "uv", "npm")
 
 
 @dataclass(frozen=True)
@@ -140,13 +140,15 @@ def floors(report: AuditReport) -> list[Floor]:
 
 
 def detected_tools(report: AuditReport) -> list[str]:
-    """Package managers the project uses, from its lock files (``poetry``, ``uv``)."""
+    """Package managers the project uses, from its lock files (poetry, uv, npm)."""
     names = {m.source.rsplit("/", 1)[-1] for m in report.manifests}
     found = []
     if "poetry.lock" in names:
         found.append("poetry")
     if "uv.lock" in names:
         found.append("uv")
+    if names & {"package-lock.json", "npm-shrinkwrap.json"}:
+        found.append("npm")
     return found
 
 
@@ -183,14 +185,25 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
     Args:
         report: The audit result.
 
-    Returns:
-        ``{"pip": [...], "poetry": [...], "uv": [...]}``, or ``{}`` when there is
-        nothing to upgrade. Each package appears once per tool.
-    """
-    specs = _merged_specs(report, Ecosystem.PYPI)
-    if not specs:
-        return {}
+    npm commands come from `npm_commands`.
 
+    Returns:
+        ``{"pip": [...], "poetry": [...], "uv": [...], "npm": [...]}`` with only
+        the keys that have something to upgrade; ``{}`` when nothing does. Each
+        package appears once per tool.
+    """
+    out: dict[str, list[str]] = {}
+    specs = _merged_specs(report, Ecosystem.PYPI)
+    if specs:
+        out.update(_python_commands(specs))
+    npm = npm_commands(report)
+    if npm:
+        out["npm"] = npm
+    return out
+
+
+def _python_commands(specs: list[tuple[str, str, bool]]) -> dict[str, list[str]]:
+    """pip, poetry and uv commands for merged PyPI specs (see `commands`)."""
     quoted = " ".join(f'"{spec}"' for _, spec, _ in specs)
     out: dict[str, list[str]] = {"pip": [f"pip install --upgrade {quoted}"]}
     poetry: list[str] = []
@@ -206,3 +219,70 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
     out["poetry"] = poetry
     out["uv"] = uv
     return out
+
+
+def _npm_targets(report: AuditReport) -> dict[str, tuple[str, bool, str | None]]:
+    """``{name: (target, direct, group)}`` for npm packages with a fix to move to.
+
+    The target is the highest fixed version over every affected occurrence and
+    suggested floor; the group is the one of a direct occurrence, so the command
+    keeps the dependency in its ``package.json`` section.
+    """
+    entries: list[tuple[str, str, bool, str | None]] = [
+        (f.package.name, f.fixed_version, f.package.direct, f.package.group)
+        for f in report.findings
+        if f.package.ecosystem is Ecosystem.NPM and f.status is Status.AFFECTED and f.fixed_version
+    ]
+    entries += [
+        (u.package.name, u.suggested_floor, u.package.direct, u.package.group)
+        for u in report.unresolved
+        if u.package.ecosystem is Ecosystem.NPM and u.suggested_floor
+    ]
+    out: dict[str, tuple[str, bool, str | None]] = {}
+    for name, version, direct, group in entries:
+        if name in out:
+            previous, was_direct, was_group = out[name]
+            version = _max_version([previous, version], Ecosystem.NPM) or previous
+            group = was_group if was_direct else group
+            direct = direct or was_direct
+        out[name] = (version, direct, group if direct else None)
+    return out
+
+
+def npm_commands(report: AuditReport) -> list[str]:
+    """Npm commands that raise each affected package to its target.
+
+    Direct dependencies are installed with a caret range on the target
+    (``npm install "lodash@^4.17.19"``), with ``--save-dev`` or ``--save-optional``
+    when that is their group, so they stay in the same ``package.json`` section. A
+    peer dependency cannot be installed for the consumer, so its range is to be
+    raised by hand. A transitive one gets ``npm update``; when its dependents'
+    ranges keep it below the target, an ``overrides`` entry forces it, which is
+    stated next to the command.
+
+    Args:
+        report: The audit result.
+
+    Returns:
+        The commands, empty when no npm package has a target.
+    """
+    targets = sorted(_npm_targets(report).items())
+    if not targets:
+        return []
+    flags = {None: "", "dev": " --save-dev", "optional": " --save-optional"}
+    by_flag: dict[str, list[str]] = {}
+    notes: list[str] = []
+    for name, (version, direct, group) in targets:
+        if direct and group in flags:
+            by_flag.setdefault(flags[group], []).append(f'"{name}@^{version}"')
+        elif direct:
+            notes.append(
+                f'# {name} is a {group} dependency: raise its range in package.json to "^{version}"'
+            )
+        else:
+            notes.append(
+                f"npm update {name}  # transitive: if `npm ls {name}` still shows a version "
+                f'below {version}, add "overrides": {{"{name}": "^{version}"}} to package.json'
+            )
+    lines = [f"npm install{flag} {' '.join(specs)}" for flag, specs in by_flag.items()]
+    return lines + notes

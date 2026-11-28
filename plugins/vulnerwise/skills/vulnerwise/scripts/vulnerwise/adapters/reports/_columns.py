@@ -1,0 +1,44 @@
+"""Table helpers shared by the Markdown writers."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from vulnerwise.domain.ecosystem import Ecosystem
+from vulnerwise.domain.report import AuditReport
+
+
+def is_multi_ecosystem(report: AuditReport) -> bool:
+    """True when the audited packages span more than one ecosystem."""
+    return len({p.ecosystem for p in report.packages}) > 1
+
+
+def ecosystem_column(
+    header: Sequence[str],
+    rows: Sequence[Sequence[object]],
+    ecosystems: Sequence[Ecosystem],
+    report: AuditReport,
+    at: int,
+    title: str = "Ecosystem",
+) -> tuple[tuple[str, ...], list[tuple[object, ...]]]:
+    """Insert an ecosystem column at `at`, only when the project has several.
+
+    A Python-only project keeps its tables unchanged; in a mixed one, the same
+    package name can appear once per ecosystem, and the column tells them apart.
+
+    Args:
+        header: Column titles.
+        rows: One row per item, aligned with `ecosystems`.
+        ecosystems: Ecosystem of each row.
+        report: The audit result, to decide whether the column is needed.
+        at: Index where the column goes.
+        title: Column title (translated by the writer).
+
+    Returns:
+        The header and rows, with or without the column.
+    """
+    if not is_multi_ecosystem(report):
+        return tuple(header), [tuple(r) for r in rows]
+    head = (*header[:at], title, *header[at:])
+    body = [(*r[:at], e.value, *r[at:]) for r, e in zip(rows, ecosystems, strict=True)]
+    return head, body

@@ -12,6 +12,7 @@ from datetime import datetime
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
+from vulnerwise.adapters.reports._columns import ecosystem_column
 from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
 from vulnerwise.domain.ecosystem import Ecosystem
@@ -290,7 +291,8 @@ class MarkdownPortugueseReportWriter:
             )
             for n, f in enumerate(report.findings, start=1)
         ]
-        out += _table(header, rows)
+        ecos = [f.package.ecosystem for f in report.findings]
+        out += _table(*ecosystem_column(header, rows, ecos, report, 3, "Ecossistema"))
         if any(severity_divergence(f.vulnerability.cvss) for f in report.findings):
             out += ["", "† As fontes divergem na severidade; foi adotada a maior nota."]
         if any(f.epss is not None for f in report.findings):
@@ -354,7 +356,8 @@ class MarkdownPortugueseReportWriter:
             )
             for u in report.unresolved
         ]
-        return [*out, *_table(header, rows), ""]
+        ecos = [u.package.ecosystem for u in report.unresolved]
+        return [*out, *_table(*ecosystem_column(header, rows, ecos, report, 1, "Ecossistema")), ""]
 
     def _remediation(self, report: AuditReport) -> list[str]:
         """Upgrade table and commands per package manager."""
@@ -373,7 +376,19 @@ class MarkdownPortugueseReportWriter:
                 )
                 for u in ups
             ]
-            out += [*_table(("Pacote", "Atual", "Atualizar para", "Corrige"), rows), ""]
+            out += [
+                *_table(
+                    *ecosystem_column(
+                        ("Pacote", "Atual", "Atualizar para", "Corrige"),
+                        rows,
+                        [u.ecosystem for u in ups],
+                        report,
+                        1,
+                        "Ecossistema",
+                    )
+                ),
+                "",
+            ]
         no_fix = [u for u in ups if u.without_fix]
         for u in no_fix:
             out.append(
