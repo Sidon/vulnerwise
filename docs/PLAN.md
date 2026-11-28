@@ -36,7 +36,7 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 2. ~~Stage 6~~ ✅ first public release, v0.1.0 on 2026-11-28.
 3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
 4. ~~Pending~~ ✅ SonarLint complexity refactor.
-5. **v0.2** (next): more ecosystems (npm, Cargo, Go, SBOM), then **v0.3**.
+5. **v0.2** (next): more ecosystems, stages 9 to 17 below; decisions D1 to D7 to confirm first. Then **v0.3**.
 
 ## v0.1: Python, publish-ready
 
@@ -174,14 +174,99 @@ Blocks to portability: `${CLAUDE_SKILL_DIR}` exists only in Claude Code (the sta
 
 - ~~**Refactor for SonarLint cognitive complexity**~~ ✅ (2026-11-28). `venv_import_names` and `ImportScanner.scan` in `adapters/infra/usage.py` were split into `_record_module`, `_dist_modules`, `_parse`, `_collect` and `ImportScanner._status`. Characterization tests were written first and passed on the old code (RECORD filtering, top_level.txt over RECORD, the Windows layout, the 5-location cap and de-duplication, files above 1 MB, the exact status detail). The JSON report on `examples/vulnerable-project` (offline, same cache) is identical before and after.
 
-## v0.2: more ecosystems (outline)
+## v0.2: more ecosystems
 
-Planned in detail once v0.1 ships. Expected order:
+Detailed on 2026-11-28. Goal: audit npm, Cargo and Go projects, and CycloneDX SBOMs, with the same evidence rules as Python. Stages are numbered in the order they run. Every stage keeps the v0.1 gate, plus one more check for the refactor stages: the JSON report of `examples/vulnerable-project` (offline, same cache) is identical before and after, as in the SonarLint refactor.
 
-1. **Version-comparator port.** Move PEP 440 logic behind a port; add SemVer (npm, Cargo) and Go module versions. The evaluation code in `domain/` must not know which ecosystem it is comparing. This is the riskiest refactor; it goes first and alone, with no new reader.
-2. **Readers,** one per commit: `package-lock.json`, `Cargo.lock`, `go.mod`/`go.sum`, CycloneDX SBOM (JSON).
-3. **Fix commands** for npm, cargo and go in `remediation.py`.
-4. Usage detection stays Python-only until v0.3; reports say so for other ecosystems.
+### Where Python is assumed today
+
+| Place | Assumption |
+|---|---|
+| `domain/package.py` | names normalised with `canonicalize_name` (PEP 503); `Version` parses and classifies with PEP 440 (`packaging`) |
+| `domain/vulnerability.py`, `domain/evaluation.py`, `domain/report.py` | ranges, fixes and floors compared as PEP 440 versions; specifier sets turned into intervals |
+| `adapters/sources/osv.py` | queries `"ecosystem": "PyPI"`, reads only `ECOSYSTEM` ranges (npm, crates.io and Go publish `SEMVER` ranges) |
+| `adapters/reports/remediation.py` | commands for pip, poetry and uv only |
+| pip-audit, Bandit, usage scan | Python only by nature |
+
+KEV, EPSS and NVD are keyed by CVE and need no change.
+
+### Decisions (recommendations; confirm before stage 9)
+
+| # | Question | Recommendation |
+|---|---|---|
+| D1 | Where version logic lives | An `Ecosystem` port in `ports/` (name normalisation, version parsing and ordering, specifier to interval, pinned/floating classification). Generic interval logic stays in `domain/`. Implementations in `adapters/ecosystems/` (`pypi.py` with `packaging`; `npm.py`, `cargo.py`, `go.py` by hand, since runtime dependencies stay stdlib + `packaging`). `cli.py` builds the registry. `domain/` no longer imports `packaging`, and a test enforces it |
+| D2 | Range grammars (npm `\|\|`, hyphen and x-ranges; Cargo `^` by default) | Keep one interval per specifier, its convex hull, as PEP 440 does today. A hull is wider than the real set, so it can only turn "not affected" into "indeterminate", never the reverse. npm pre-release rules are ignored for the same reason |
+| D3 | Go: which file gives the versions | `go.mod` only: since Go 1.17 it lists every module in the build, direct and indirect, at the selected version (pinned). `go.sum` lists versions that are not selected, so it is not a version source. `replace` directives are applied; a local-path `replace` makes the version unknown |
+| D4 | npm without a lock | `package.json` alone gives floating ranges, so indeterminate, as with Python. `yarn.lock` and `pnpm-lock.yaml` stay in v0.3 (osv-scanner) |
+| D5 | SBOM formats | CycloneDX JSON only, ecosystem from each component's `purl` (`pkg:pypi`, `pkg:npm`, `pkg:cargo`, `pkg:golang`). No XML, no SPDX in v0.2. No upgrade commands for an SBOM (the manager is unknown); only target versions |
+| D6 | Usage scan for other ecosystems | Not run; the report says "not checked" for those findings, never "not found" |
+| D7 | Examples and fixtures | One small vulnerable example per ecosystem under `examples/`, and real OSV responses recorded per ecosystem in `tests/fixtures/` |
+
+### Stage 9: ecosystem in the model (no behaviour change)
+
+- `Package`, `Query` and `Vulnerability` gain an `ecosystem` field; only PyPI exists. Alias merging and grouping key on `(ecosystem, name)`.
+- The JSON report gains an `ecosystem` field per package (additive; documented in `reference/report.md`).
+
+Done when: tests pass with only additions, and the example report is identical apart from the new JSON field.
+
+### Stage 10: the `Ecosystem` port, PyPI behind it (no behaviour change)
+
+The riskiest refactor, alone, with no new ecosystem.
+
+- 10a Port and generic intervals: `ports/ecosystem.py`; interval code from `evaluation.py` stays in `domain/` but takes versions through the port.
+- 10b `adapters/ecosystems/pypi.py`: name normalisation, PEP 440 parsing, specifier to interval, classification. `Version`, `Vulnerability.affects`/`first_fix_after`, `evaluate`, `UnresolvedPackage.suggested_floor` and `remediation` receive the ecosystem instead of importing `packaging`.
+- 10c Test: no module under `domain/` imports `packaging`.
+
+Done when: the example report is identical; all existing tests pass unchanged.
+
+### Stage 11: SemVer, Cargo and Go version schemes (pure code, no reader)
+
+- `npm.py`: SemVer 2.0 ordering (pre-release rules), node-semver ranges (`^`, `~`, x-ranges, hyphen, `||`, comparators).
+- `cargo.py`: SemVer ordering, Cargo requirements (bare `1.2` = `^1.2`, `~`, `*`, `=`, comma = AND).
+- `go.py`: `v` prefix, `+incompatible`, pseudo-versions ordered by their base version.
+- Table-driven tests plus doctests, with cases from each grammar's documentation; a property test that the hull always contains the real range.
+
+Done when: each scheme passes its tests; nothing uses it yet.
+
+### Stage 12: OSV for npm, crates.io and Go
+
+- Query with the right OSV ecosystem name; read `SEMVER` ranges as well as `ECOSYSTEM`; Go module paths are case-sensitive.
+- Record real OSV responses for one known vulnerable package per ecosystem (e.g. `lodash@4.17.15`, a vulnerable `crates.io` crate, `golang.org/x/text@v0.3.5`; final choices made when recording). Fixture licences added to `tests/fixtures/README.md`.
+
+Done when: parsing tests pass on the recorded responses; PyPI tests unchanged.
+
+### Stage 13: npm
+
+- Readers: `package-lock.json` (lockfile v1, v2 and v3; nested `node_modules` paths; dev and optional flags), `package.json` (declared ranges; workspaces read, not resolved).
+- Remediation: `npm install <pkg>@<version>` for direct dependencies; for transitive ones, `npm update <pkg>` or an `overrides` entry, stated as such.
+- Report: an ecosystem column and the "not checked" usage text. `examples/vulnerable-node/`. Docs: SKILL.md, reference, both READMEs.
+
+Done when: a real run on the example gives findings matching osv.dev for those versions.
+
+### Stage 14: Cargo
+
+- Readers: `Cargo.lock` (pinned; `tomllib`), `Cargo.toml` (declared; workspace members).
+- Remediation: `cargo update -p <crate> --precise <version>`; for a direct dependency whose requirement excludes the fix, the `Cargo.toml` edit is stated.
+- `examples/vulnerable-rust/`, docs.
+
+### Stage 15: Go
+
+- Reader: `go.mod` (`require` blocks, `// indirect`, `replace`, `exclude`), per D3.
+- Remediation: `go get <module>@v<version>` then `go mod tidy`.
+- `examples/vulnerable-go/`, docs.
+
+### Stage 16: CycloneDX SBOM
+
+- Reader for CycloneDX JSON (1.4 to 1.6), per D5; components without a `purl`, or with an unsupported type, are listed as not analysed.
+- Docs.
+
+### Stage 17: skill, docs and release 0.2.0
+
+- SKILL.md `description` names the new ecosystems (it decides when agents load the skill); reference and limitations updated; `--no-usage` text; pip-audit and Bandit run only when Python packages are present.
+- Version 0.2.0 in `pyproject.toml`, `__init__`, both plugin manifests; CHANGELOG; tag and release.
+- Install and one real question per ecosystem in Claude Code, plus one in Copilot or Codex.
+
+Done when: the release installs from GitHub and the four example projects audit as documented.
 
 ## v0.3: breadth and usage (outline)
 
