@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
+from typing import Any
 
 from packaging.requirements import InvalidRequirement, Requirement
 
 from vulnerwise.adapters.ecosystems.pypi import version_from_spec
 from vulnerwise.domain.package import Package, PinKind, Version
+from vulnerwise.ports.manifest_reader import ManifestResult
 
 
 def rel(path: Path, root: Path) -> str:
@@ -17,6 +20,20 @@ def rel(path: Path, root: Path) -> str:
         return path.resolve().relative_to(root.resolve()).as_posix()
     except ValueError:
         return path.as_posix()
+
+
+def load_toml(path: Path, source: str, result: ManifestResult) -> tuple[str, dict[str, Any]]:
+    """Read and parse a TOML manifest; on invalid TOML add a warning and return ``{}``.
+
+    Returns:
+        The raw text (for line numbers) and the parsed document.
+    """
+    text = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        return text, tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        result.warnings.append(f"{source}: invalid TOML ({exc})")
+        return text, {}
 
 
 def _name_pattern(name: str) -> str:

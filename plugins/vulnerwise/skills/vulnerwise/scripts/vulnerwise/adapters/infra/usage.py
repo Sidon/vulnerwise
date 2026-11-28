@@ -23,7 +23,7 @@ from pathlib import Path
 
 from packaging.utils import canonicalize_name
 
-from vulnerwise.adapters.manifests import SKIP_DIRS
+from vulnerwise.adapters.manifests import skip_dir
 from vulnerwise.domain.report import SourceState, SourceStatus
 
 NAME = "Code usage (ast)"
@@ -233,9 +233,7 @@ class ImportScanner:
     def _python_files(self) -> Iterator[Path]:
         """Yield the project's ``.py`` files in a stable order."""
         for dirpath, dirnames, filenames in os.walk(self._root):
-            dirnames[:] = sorted(
-                d for d in dirnames if d not in SKIP_DIRS and not d.endswith(".egg-info")
-            )
+            dirnames[:] = sorted(d for d in dirnames if not skip_dir(Path(dirpath), d))
             for f in sorted(filenames):
                 if f.endswith(".py"):
                     yield Path(dirpath) / f

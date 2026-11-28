@@ -1,4 +1,6 @@
-"""Remediation plan: a target version per package and commands for pip, poetry, uv and npm.
+"""Remediation plan: a target version per package and commands for each package manager.
+
+Commands cover pip, poetry and uv (PyPI), npm and cargo.
 
 The target is the highest of the minimum fixed versions of a package's findings, so
 one upgrade clears all of them. It is not checked against advisories that do not
@@ -18,7 +20,7 @@ from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.report import AuditReport
 from vulnerwise.domain.status import Status
 
-TOOLS = ("pip", "poetry", "uv", "npm")
+TOOLS = ("pip", "poetry", "uv", "npm", "cargo")
 
 
 @dataclass(frozen=True)
@@ -149,6 +151,8 @@ def detected_tools(report: AuditReport) -> list[str]:
         found.append("uv")
     if names & {"package-lock.json", "npm-shrinkwrap.json"}:
         found.append("npm")
+    if "Cargo.lock" in names:
+        found.append("cargo")
     return found
 
 
@@ -185,7 +189,7 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
     Args:
         report: The audit result.
 
-    npm commands come from `npm_commands`.
+    npm and cargo commands come from `npm_commands` and `cargo_commands`.
 
     Returns:
         ``{"pip": [...], "poetry": [...], "uv": [...], "npm": [...]}`` with only
@@ -199,6 +203,9 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
     npm = npm_commands(report)
     if npm:
         out["npm"] = npm
+    cargo = cargo_commands(report)
+    if cargo:
+        out["cargo"] = cargo
     return out
 
 
@@ -221,8 +228,8 @@ def _python_commands(specs: list[tuple[str, str, bool]]) -> dict[str, list[str]]
     return out
 
 
-def _npm_targets(report: AuditReport) -> dict[str, tuple[str, bool, str | None]]:
-    """``{name: (target, direct, group)}`` for npm packages with a fix to move to.
+def _targets(report: AuditReport, ecosystem: Ecosystem) -> dict[str, tuple[str, bool, str | None]]:
+    """``{name: (target, direct, group)}`` for the packages of one ecosystem with a fix.
 
     The target is the highest fixed version over every affected occurrence and
     suggested floor; the group is the one of a direct occurrence, so the command
@@ -231,18 +238,18 @@ def _npm_targets(report: AuditReport) -> dict[str, tuple[str, bool, str | None]]
     entries: list[tuple[str, str, bool, str | None]] = [
         (f.package.name, f.fixed_version, f.package.direct, f.package.group)
         for f in report.findings
-        if f.package.ecosystem is Ecosystem.NPM and f.status is Status.AFFECTED and f.fixed_version
+        if f.package.ecosystem is ecosystem and f.status is Status.AFFECTED and f.fixed_version
     ]
     entries += [
         (u.package.name, u.suggested_floor, u.package.direct, u.package.group)
         for u in report.unresolved
-        if u.package.ecosystem is Ecosystem.NPM and u.suggested_floor
+        if u.package.ecosystem is ecosystem and u.suggested_floor
     ]
     out: dict[str, tuple[str, bool, str | None]] = {}
     for name, version, direct, group in entries:
         if name in out:
             previous, was_direct, was_group = out[name]
-            version = _max_version([previous, version], Ecosystem.NPM) or previous
+            version = _max_version([previous, version], ecosystem) or previous
             group = was_group if was_direct else group
             direct = direct or was_direct
         out[name] = (version, direct, group if direct else None)
@@ -266,7 +273,7 @@ def npm_commands(report: AuditReport) -> list[str]:
     Returns:
         The commands, empty when no npm package has a target.
     """
-    targets = sorted(_npm_targets(report).items())
+    targets = sorted(_targets(report, Ecosystem.NPM).items())
     if not targets:
         return []
     flags = {None: "", "dev": " --save-dev", "optional": " --save-optional"}
@@ -284,5 +291,53 @@ def npm_commands(report: AuditReport) -> list[str]:
                 f"npm update {name}  # transitive: if `npm ls {name}` still shows a version "
                 f'below {version}, add "overrides": {{"{name}": "^{version}"}} to package.json'
             )
-    lines = [f"npm install{flag} {' '.join(specs)}" for flag, specs in by_flag.items()]
+    lines = [
+        f"npm install{flag} {' '.join(by_flag[flag])}" for flag in flags.values() if flag in by_flag
+    ]
     return lines + notes
+
+
+def cargo_commands(report: AuditReport) -> list[str]:
+    """Cargo commands that raise each affected crate to its target.
+
+    Direct crates get ``cargo add "crate@<target>"`` (``--dev`` or ``--build`` for
+    those groups), which updates both the requirement in ``Cargo.toml`` and the
+    lock. A crate that only a workspace member declares gets ``cargo update
+    --precise`` instead, since ``cargo add`` at the root would add it to the wrong
+    package. Transitive crates get ``cargo update -p crate@<current> --precise
+    <target>``, one per locked version, since a crate can be locked at several;
+    cargo refuses it when a dependent's requirement excludes the target, and then
+    that dependent is the one to upgrade, as the comment says.
+
+    Args:
+        report: The audit result.
+
+    Returns:
+        The commands, empty when no crate has a target.
+    """
+    flags = {None: "", "dev": " --dev", "build": " --build"}
+    by_flag: dict[str, list[str]] = {}
+    for name, (version, direct, group) in sorted(_targets(report, Ecosystem.CRATES_IO).items()):
+        if direct and group in flags:
+            by_flag.setdefault(flags[group], []).append(f'"{name}@{version}"')
+    lines = [
+        f"cargo add{flag} {' '.join(by_flag[flag])}" for flag in flags.values() if flag in by_flag
+    ]
+    member_only = {
+        n for n, (_, direct, group) in _targets(report, Ecosystem.CRATES_IO).items()
+        if direct and group not in flags
+    }  # fmt: skip
+    for u in upgrades(report):
+        if u.ecosystem is Ecosystem.CRATES_IO and u.target and u.package in member_only:
+            lines.append(
+                f"cargo update -p {u.package}@{u.current} --precise {u.target}  # a workspace "
+                "member's dependency: if its requirement excludes it, raise it in that "
+                "member's Cargo.toml"
+            )
+    for u in upgrades(report):
+        if u.ecosystem is Ecosystem.CRATES_IO and u.target and not u.direct:
+            lines.append(
+                f"cargo update -p {u.package}@{u.current} --precise {u.target}  # transitive: "
+                "if a dependent's requirement excludes it, upgrade that dependent"
+            )
+    return lines

@@ -1,0 +1,6 @@
+[package]
+name = "old"
+version = "0.0.1"
+
+[dependencies]
+log = "=0.3.0"

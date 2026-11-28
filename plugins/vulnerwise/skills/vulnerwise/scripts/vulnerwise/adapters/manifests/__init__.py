@@ -11,6 +11,7 @@ import os
 from collections.abc import Sequence
 from pathlib import Path
 
+from vulnerwise.adapters.manifests.cargo import CargoLockReader, CargoTomlReader
 from vulnerwise.adapters.manifests.locks import PipfileLockReader, PoetryLockReader, UvLockReader
 from vulnerwise.adapters.manifests.npm import PackageJsonReader, PackageLockReader
 from vulnerwise.adapters.manifests.pyproject import PyprojectReader
@@ -27,6 +28,19 @@ SKIP_DIRS = frozenset(
 )  # fmt: skip
 
 
+def skip_dir(parent: Path, name: str) -> bool:
+    """Tell whether discovery and the import scan should not descend into a directory.
+
+    Skipped: the names in `SKIP_DIRS`, ``*.egg-info``, and any directory tagged as
+    a cache by a ``CACHEDIR.TAG`` file (the Cache Directory Tagging Specification),
+    which is how Cargo marks its ``target/`` build output, so the copies of
+    ``Cargo.toml`` it holds are never read as the project's.
+    """
+    if name in SKIP_DIRS or name.endswith(".egg-info"):
+        return True
+    return (parent / name / "CACHEDIR.TAG").is_file()
+
+
 def default_readers() -> list[ManifestReader]:
     """Return one reader per supported format; the first match wins in `discover`."""
     return [
@@ -39,6 +53,8 @@ def default_readers() -> list[ManifestReader]:
         SetupPyReader(),
         PackageLockReader(),
         PackageJsonReader(),
+        CargoLockReader(),
+        CargoTomlReader(),
     ]
 
 
@@ -63,9 +79,7 @@ def discover(
     for dirpath, dirnames, filenames in os.walk(root):
         current = Path(dirpath)
         depth = len(current.resolve().parts) - base_depth
-        dirnames[:] = sorted(
-            d for d in dirnames if d not in SKIP_DIRS and not d.endswith(".egg-info")
-        )
+        dirnames[:] = sorted(d for d in dirnames if not skip_dir(current, d))
         if depth >= max_depth:
             dirnames[:] = []
         for filename in sorted(filenames):
@@ -76,4 +90,4 @@ def discover(
     return found
 
 
-__all__ = ["SKIP_DIRS", "default_readers", "discover", "read_pip_freeze"]
+__all__ = ["SKIP_DIRS", "default_readers", "discover", "read_pip_freeze", "skip_dir"]

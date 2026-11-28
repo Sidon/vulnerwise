@@ -19,8 +19,17 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import PurePosixPath
 
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.package import Package, PinKind
 from vulnerwise.ports.manifest_reader import ManifestKind, ManifestResult
+
+WORKSPACE_LOCKS = frozenset({Ecosystem.CRATES_IO})
+"""Ecosystems whose lock, at a workspace root, pins the members below it.
+
+A Cargo workspace has one ``Cargo.lock`` at its root, and every member's
+``Cargo.toml`` sits below it without a lock of its own. Python is not listed: a
+``docs/requirements.txt`` below a ``poetry.lock`` is often installed on its own.
+"""
 
 
 def unit_of(source: str) -> str:
@@ -134,5 +143,37 @@ def resolve(manifests: Sequence[ManifestResult]) -> tuple[list[Package], list[st
     warnings: list[str] = []
     packages: list[Package] = []
     for unit in sorted(units):
-        packages.extend(_resolve_unit(units[unit], warnings))
+        results = _covered_by_workspace_lock(unit, units)
+        packages.extend(_resolve_unit(results, warnings))
     return packages, warnings
+
+
+def _covered_by_workspace_lock(
+    unit: tuple[str, str], units: dict[tuple[str, str], list[ManifestResult]]
+) -> list[ManifestResult]:
+    """Drop a workspace member's declarations that the root lock already pins.
+
+    Applies to `WORKSPACE_LOCKS` ecosystems, for a unit with only declarations
+    below a directory whose unit has a lock: the lock reports those packages at
+    their pinned versions, so the member's ranges would only repeat them as
+    indeterminate. Declarations the lock does not hold are kept.
+    """
+    results = units[unit]
+    directory, ecosystem = unit
+    if Ecosystem(ecosystem) not in WORKSPACE_LOCKS or any(
+        r.kind is not ManifestKind.DECLARED for r in results
+    ):
+        return results
+    path = PurePosixPath(directory)
+    for parent in path.parents if directory != "." else ():
+        locks = [
+            r for r in units.get((parent.as_posix(), ecosystem), [])
+            if r.kind is ManifestKind.LOCK
+        ]  # fmt: skip
+        if locks:
+            pinned = {p.name for r in locks for p in r.packages}
+            return [
+                replace(r, packages=[p for p in r.packages if p.name not in pinned])
+                for r in results
+            ]
+    return results

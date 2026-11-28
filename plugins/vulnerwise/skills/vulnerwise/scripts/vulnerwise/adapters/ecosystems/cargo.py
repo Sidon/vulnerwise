@@ -24,6 +24,7 @@ from vulnerwise.adapters.ecosystems.semver import (
     set_matches,
 )
 from vulnerwise.domain.ecosystem import Ecosystem
+from vulnerwise.domain.package import PinKind, Version
 from vulnerwise.domain.versioning import Interval
 
 _REQ = re.compile(r"(=|>=|>|<=|<|~|\^)?\s*(.+)")
@@ -107,6 +108,28 @@ def requirement_set(spec: str) -> tuple[Comparator, ...] | None:
             return None
         out.extend(req)
     return tuple(out)
+
+
+def cargo_version_from_spec(spec: str | None) -> Version:
+    """Classify a version requirement from ``Cargo.toml``.
+
+    PINNED only for an exact ``=1.2.3``: a bare ``1.2.3`` is a caret requirement
+    in Cargo, so it is FLOATING. Empty and ``*`` are UNKNOWN, like a dependency
+    with no version; an invalid requirement is UNKNOWN too.
+
+    Example:
+        >>> cargo_version_from_spec("=0.1.43").exact, cargo_version_from_spec("0.1.43").pin.value
+        ('0.1.43', 'floating')
+    """
+    text = (spec or "").strip()
+    if text in ("", "*"):
+        return Version(text, PinKind.UNKNOWN)
+    req = requirement_set(text)
+    if req is None:
+        return Version(text, PinKind.UNKNOWN)
+    if len(req) == 1 and req[0][0] == "=":
+        return Version(text, PinKind.PINNED, str(req[0][1]))
+    return Version(text, PinKind.FLOATING)
 
 
 class CargoRules:

@@ -9,28 +9,17 @@ release published on PyPI.
 from __future__ import annotations
 
 import json
-import tomllib
 from pathlib import Path
-from typing import Any
 
 from packaging.utils import canonicalize_name
 
 from vulnerwise.adapters.ecosystems.pypi import version_from_spec
 from vulnerwise.adapters.manifests._common import find_line, rel
+from vulnerwise.adapters.manifests._common import load_toml as _load_toml
 from vulnerwise.domain.package import Package, PinKind, Version
 from vulnerwise.ports.manifest_reader import ManifestKind, ManifestResult
 
 _TOML_NAME_LINE = r'^\s*name\s*=\s*"{name}"\s*$'
-
-
-def _load_toml(path: Path, source: str, result: ManifestResult) -> tuple[str, dict[str, Any]]:
-    """Read and parse a TOML lock file; on invalid TOML add a warning and return ``{}``."""
-    text = path.read_text(encoding="utf-8", errors="replace")
-    try:
-        return text, tomllib.loads(text)
-    except tomllib.TOMLDecodeError as exc:
-        result.warnings.append(f"{source}: invalid TOML ({exc})")
-        return text, {}
 
 
 class PoetryLockReader:
