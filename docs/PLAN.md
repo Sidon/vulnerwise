@@ -317,7 +317,7 @@ Result (2026-11-29):
 - `examples/vulnerable-sbom/bom.cdx.json` (hand-written, components of the other examples plus log4j-core). Real run: exit 1, High, 16 vulnerabilities in 4 packages (jinja2, lodash, time, golang.org/x/text), log4j-core named as not analysed.
 - The Python example's JSON is identical to stage 15's apart from the new empty `not_analysed`; both Markdown reports are identical. Seven mutations caught. 421 tests pass.
 
-### Stage 17: skill, docs and release 0.2.0
+### Stage 17: skill, docs and release 0.2.0 ✅
 
 - SKILL.md `description` names the new ecosystems (it decides when agents load the skill); reference and limitations updated; `--no-usage` text; pip-audit and Bandit run only when Python packages are present.
 - Version 0.2.0 in `pyproject.toml`, `__init__`, both plugin manifests; CHANGELOG; tag and release.
@@ -330,7 +330,7 @@ Result before the tag (2026-11-29):
 - SKILL.md: pasted SBOMs, the lock file per ecosystem that resolves an indeterminate version, "not checked" is not "unused", exit 2 asks for a lock file or an SBOM. READMEs, PROPOSAL.md status.
 - Version 0.2.0 in `pyproject.toml`, `__init__` and both plugin manifests; CHANGELOG `[0.2.0] - 2026-11-29`.
 - Isolated install from the local marketplace: the five examples audit from the installed copy as documented (Python Critical 166, npm Critical 61, Rust Critical 5, Go High 10, SBOM High 16 with log4j-core not analysed). One real question per ecosystem in Claude Code (`--plugin-dir` on the installed copy), in English and Portuguese: answers match the reports; the SBOM answer names log4j-core as not checked and marks its Log4Shell remark as not from the report. One Go question in Copilot CLI: correct.
-- To do after approval: push, tag `v0.2.0`, GitHub release, install from GitHub.
+- Released 2026-11-29 with the user's approval: tag `v0.2.0` on `4db202e` (CI green), GitHub release https://github.com/Sidon/vulnerwise/releases/tag/v0.2.0. Install from GitHub in an isolated config gives 0.2.0 without `__pycache__`, and the five examples audit as documented.
 
 ## v0.3: breadth and usage (outline)
 
