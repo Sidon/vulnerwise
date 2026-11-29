@@ -27,7 +27,12 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 8b (universal install) | Done: tested in Codex CLI and Copilot CLI |
 | Stage 6 (release) | Done 2026-11-28: public repo, v0.1.0 released |
 | Stage 8c (native packages) | Done 2026-11-28: Copilot and Antigravity |
-| Tests | 215 pass (including 11 doctests) |
+| v0.2, stages 9 to 17 (npm, Cargo, Go, CycloneDX SBOM) | Done 2026-11-29: v0.2.0 released, tag `v0.2.0` on `4db202e` |
+| v0.3 plan, decisions E1 to E8 | Approved 2026-11-29, commit `64728e4` |
+| Stage 18 (osv-scanner output recorded) | Done 2026-11-29, commit `dd5c40c` |
+| Stage 19 (osv-scanner reader) | Done 2026-11-29, commit `8d6bef8` |
+| Stages 20 to 23 | Next: stage 20 (options, report and docs for osv-scanner) |
+| Tests | 441 pass (including doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
 Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
@@ -37,7 +42,7 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
 4. ~~Pending~~ ✅ SonarLint complexity refactor.
 5. ~~v0.2~~ ✅ more ecosystems, stages 9 to 17, released 0.2.0 on 2026-11-29.
-6. **v0.3** (next): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 to confirm first.
+6. **v0.3** (in progress): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 approved, stages 18 and 19 done.
 
 ## v0.1: Python, publish-ready
 
