@@ -8,6 +8,12 @@ from vulnerwise.adapters.manifests.osv_scanner import FILE_LABELS
 from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.report import AuditReport
 
+USAGE_SCANNED = frozenset({Ecosystem.PYPI, Ecosystem.NPM})
+"""Ecosystems with an import scan; the others' usage cell says there is none."""
+
+HEURISTIC_USAGE = frozenset({Ecosystem.NPM})
+"""Ecosystems whose import scan uses regular expressions, labelled "heuristic"."""
+
 
 def split_not_analysed(items: Sequence[str]) -> tuple[list[str], list[str]]:
     """Split not-analysed entries into lock files not read and dependencies not checked.

@@ -25,6 +25,7 @@ from vulnerwise.adapters.ecosystems import ALL_RULES
 from vulnerwise.adapters.infra.bandit import BanditAnalyzer
 from vulnerwise.adapters.infra.cache import CachedFetcher, JsonFileCache, default_cache_dir
 from vulnerwise.adapters.infra.http import OfflineTransport, Transport, UrllibTransport
+from vulnerwise.adapters.infra.js_usage import JsImportScanner
 from vulnerwise.adapters.infra.usage import ImportScanner
 from vulnerwise.adapters.manifests import default_readers, discover, read_pip_freeze
 from vulnerwise.adapters.manifests.cyclonedx import CycloneDxReader
@@ -80,7 +81,7 @@ def build_audit(args: argparse.Namespace) -> AuditProject:
         kev=KevCatalog(transport, fetcher),
         epss=None if args.no_epss else EpssPrediction(transport, fetcher),
         severity=severity,
-        usage=None if args.no_usage or sbom else ImportScanner(root),
+        usage=[] if args.no_usage or sbom else [ImportScanner(root), JsImportScanner(root)],
         code=BanditAnalyzer(root) if args.bandit else None,
     )
 
@@ -172,7 +173,7 @@ def _parser() -> argparse.ArgumentParser:
     audit.add_argument(
         "--no-usage",
         action="store_true",
-        help="do not search the code for imports of Python packages",
+        help="do not search the code for imports (Python; JavaScript and TypeScript, heuristic)",
     )
     audit.add_argument(
         "--no-osv-scanner",

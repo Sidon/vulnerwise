@@ -100,7 +100,7 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | `--no-nvd` | Do not query NVD for missing CVSS scores |
 | `--no-epss` | Do not query FIRST EPSS |
 | `--no-pip-audit` | Do not run pip-audit even if it is installed (it only checks PyPI packages) |
-| `--no-usage` | Do not scan the code for imports (Python packages only) |
+| `--no-usage` | Do not scan the code for imports (Python; JavaScript and TypeScript for npm packages, heuristic) |
 | `--no-osv-scanner` | Do not run osv-scanner even if it is installed |
 | `--bandit` | Run Bandit on the Python code, if it is installed |
 | `--cache-dir DIR` | Cache directory (default: `~/.cache/vulnerwise`) |
@@ -161,7 +161,7 @@ vulnerwise never installs osv-scanner. If you want the lock files above read, in
 
 Only its package list is used: advisories are still queried and evaluated by vulnerwise, so the report reads the same as for any other lock file. osv-scanner queries osv.dev itself, so it is not run with `--offline`; `--no-osv-scanner` turns it off. Without it, a `yarn.lock` is named in the summary as not analysed (`yarn.lock (needs osv-scanner)`) and the audit exits with 3. The report's sources table shows the version and path used. `examples/vulnerable-yarn` is a project to try it on.
 
-Within each directory and ecosystem, `pip freeze` takes precedence over a lock file, which takes precedence over declarations; a `package-lock.json` never overrides the Python manifests next to it. Virtualenvs, `node_modules`, build directories and cache-tagged directories such as Cargo's `target/` are skipped. Probable usage is checked for Python packages only; other findings show "not checked". `examples/vulnerable-node`, `examples/vulnerable-rust` and `examples/vulnerable-go` are projects to try it on, and `examples/vulnerable-sbom/bom.cdx.json` is an SBOM.
+Within each directory and ecosystem, `pip freeze` takes precedence over a lock file, which takes precedence over declarations; a `package-lock.json` never overrides the Python manifests next to it. Virtualenvs, `node_modules`, build directories and cache-tagged directories such as Cargo's `target/` are skipped. Probable usage is checked for Python packages, and for npm packages with a heuristic scan of JavaScript and TypeScript imports that the report labels as such; Rust and Go findings show "not checked". `examples/vulnerable-node`, `examples/vulnerable-rust` and `examples/vulnerable-go` are projects to try it on, and `examples/vulnerable-sbom/bom.cdx.json` is an SBOM.
 
 ## Sources, cache and offline mode
 

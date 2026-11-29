@@ -90,8 +90,8 @@ def test_usage_is_checked_only_for_pypi() -> None:
     assert by_name["lodash"].fixed_version == "4.17.19"
     en = MarkdownEnglishReportWriter().render(report())
     pt = MarkdownPortugueseReportWriter().render(report())
-    assert "not checked (Python only)" in en
-    assert "não verificado (só Python)" in pt
+    assert "| not checked |" in en  # npm has a scan; it was not given one here
+    assert "| não verificado |" in pt
 
 
 def test_python_commands_never_name_npm_packages() -> None:

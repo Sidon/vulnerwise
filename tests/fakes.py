@@ -6,6 +6,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.report import SourceState, SourceStatus
 from vulnerwise.domain.vulnerability import CvssScore, EpssScore, Vulnerability
 from vulnerwise.ports.vulnerability_source import Query, SourceResult
@@ -58,6 +59,7 @@ class FakeSeverity:
 class FakeUsage:
     evidence: dict[str, list[str]] = field(default_factory=dict)
     name: str = "FakeUsage"
+    ecosystem: Ecosystem = Ecosystem.PYPI
 
     def scan(self, package_names: Collection[str]) -> tuple[SourceStatus, dict[str, list[str]]]:
         status = SourceStatus(self.name, SourceState.OK, required=False)

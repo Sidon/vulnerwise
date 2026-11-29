@@ -32,8 +32,9 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 18 (osv-scanner output recorded) | Done 2026-11-29, commit `dd5c40c` |
 | Stage 19 (osv-scanner reader) | Done 2026-11-29, commit `8d6bef8` |
 | Stage 20 (osv-scanner options, report, docs) | Done 2026-11-29 |
-| Stages 21 to 23 | Next: stage 21 (JavaScript import heuristic) |
-| Tests | 453 pass (including doctests) |
+| Stage 21 (JavaScript import heuristic) | Done 2026-11-29 |
+| Stages 22 and 23 | Next: stage 22 (Go import heuristic) |
+| Tests | 461 pass (including doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
 Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
@@ -43,7 +44,7 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
 4. ~~Pending~~ ✅ SonarLint complexity refactor.
 5. ~~v0.2~~ ✅ more ecosystems, stages 9 to 17, released 0.2.0 on 2026-11-29.
-6. **v0.3** (in progress): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 approved, stages 18 to 20 done.
+6. **v0.3** (in progress): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 approved, stages 18 to 21 done.
 
 ## v0.1: Python, publish-ready
 
@@ -383,9 +384,14 @@ v0.3 reads more lock files through osv-scanner, when the user already has it, an
 - `examples/vulnerable-yarn` (hand-written `yarn.lock` v1, no integrity hashes): with osv-scanner, Critical, 37 vulnerabilities in 4 packages, follow-redirects transitive, npm and yarn commands; with `--no-osv-scanner` or `--offline`, the lock is named as not read.
 - Regression: the five earlier examples give identical JSON and Markdown reports before and after (offline, from the cache). Tests: 453.
 
-### Stage 21: JavaScript import heuristic
+### Stage 21: JavaScript import heuristic ✅
 
-- Usage scanner for npm packages per E8 (`.js .mjs .cjs .jsx .ts .tsx`, skipping `node_modules` and build output); same limits and evidence format as the Python scan. Report says "heuristic".
+- `adapters/infra/js_usage.py`: `JsImportScanner` (ecosystem npm), regular expressions over `.js .mjs .cjs .jsx .ts .mts .cts .tsx` for `import ... from`, `import "x"`, `export ... from`, `import()` and `require()`; comments blanked first (line numbers kept); `package_of` gives the package (`@scope/name` or the first segment) and drops relative and absolute paths, `node:`, URLs, `#` and `~` aliases, `@/` and Node built-ins. `.d.ts`, `.min.js`, `node_modules` and build output skipped; same limits as the Python scan (5000 files, 1 MB, 5 locations). The line is the statement's first line.
+- `UsageScanner` gains `ecosystem`; `AuditProject(usage=...)` takes one scanner per ecosystem (a single one still works) and runs each only when its ecosystem has findings. The CLI passes the Python and the JavaScript scanners.
+- Report: npm cells read "probable, heuristic (file:line)", "import not found (heuristic)", "not directly imported (heuristic)"; the scan is listed as "Code usage (JS/TS imports, heuristic)". Ecosystems without a scan read "not checked (no import scan for crates.io)" instead of "not checked (Python only)"; npm without a scan run (an SBOM, `--no-usage`) reads "not checked".
+- `examples/vulnerable-node/index.js` and `examples/vulnerable-yarn/src/client.mjs` import some of their packages: real runs show express and lodash (node) and axios (yarn) as probable, the rest as not found or not directly imported.
+- Tests: `tests/test_js_usage.py` on `fixtures/js_usage` (forms read and ignored, limits, report cells in en/pt/JSON, risk unchanged by usage). Mutations of comment blanking, built-ins, skipped suffixes, the line rule and the heuristic label are all caught. Other examples: reports identical except the usage wording for Rust, Go and SBOM npm components. Tests: 461.
+- Docs: SKILL.md (relay "heuristic"), reference/report.md and limitations.md (what the regex misses), READMEs, CHANGELOG.
 
 ### Stage 22: Go import heuristic
 

@@ -24,6 +24,7 @@ from pathlib import Path
 from packaging.utils import canonicalize_name
 
 from vulnerwise.adapters.manifests import skip_dir
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.report import SourceState, SourceStatus
 
 NAME = "Code usage (ast)"
@@ -225,6 +226,7 @@ class ImportScanner:
     """
 
     name = NAME
+    ecosystem = Ecosystem.PYPI
 
     def __init__(self, root: Path, max_files: int = MAX_FILES) -> None:
         self._root = root if root.is_dir() else root.parent

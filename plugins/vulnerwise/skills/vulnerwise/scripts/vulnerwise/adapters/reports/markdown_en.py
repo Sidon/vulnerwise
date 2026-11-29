@@ -13,7 +13,12 @@ from datetime import datetime
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
-from vulnerwise.adapters.reports._columns import ecosystem_column, split_not_analysed
+from vulnerwise.adapters.reports._columns import (
+    HEURISTIC_USAGE,
+    USAGE_SCANNED,
+    ecosystem_column,
+    split_not_analysed,
+)
 from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
 from vulnerwise.domain.ecosystem import Ecosystem
@@ -113,15 +118,20 @@ def _epss(finding: Finding) -> str:
 
 
 def _usage(finding: Finding) -> str:
-    """Usage cell, with the first import locations as evidence."""
+    """Usage cell, with the first import locations; a heuristic scan says so."""
+    ecosystem = finding.package.ecosystem
+    heuristic = ecosystem in HEURISTIC_USAGE
     if finding.usage is Usage.PROBABLE:
         evidence = ", ".join(finding.usage_evidence[:2])
-        return f"probable ({evidence})"
+        return f"probable{', heuristic' if heuristic else ''} ({evidence})"
     if finding.usage is Usage.NOT_FOUND:
-        return "import not found" if finding.package.direct else "not directly imported"
-    if finding.package.ecosystem is not Ecosystem.PYPI:
-        return "not checked (Python only)"
-    return "—"
+        text = "import not found" if finding.package.direct else "not directly imported"
+        return f"{text} (heuristic)" if heuristic else text
+    if ecosystem is Ecosystem.PYPI:
+        return "—"
+    if ecosystem in USAGE_SCANNED:
+        return "not checked"
+    return f"not checked (no import scan for {ecosystem.value})"
 
 
 def _ids(finding: Finding) -> str:

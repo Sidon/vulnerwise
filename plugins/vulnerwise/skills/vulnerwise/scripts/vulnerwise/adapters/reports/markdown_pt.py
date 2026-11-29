@@ -12,7 +12,12 @@ from datetime import datetime
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
-from vulnerwise.adapters.reports._columns import ecosystem_column, split_not_analysed
+from vulnerwise.adapters.reports._columns import (
+    HEURISTIC_USAGE,
+    USAGE_SCANNED,
+    ecosystem_column,
+    split_not_analysed,
+)
 from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
 from vulnerwise.domain.ecosystem import Ecosystem
@@ -142,14 +147,20 @@ def _epss(f: Finding) -> str:
 
 
 def _usage(f: Finding) -> str:
-    """Usage cell, with the first import locations as evidence."""
+    """Usage cell, with the first import locations; a heuristic scan says so."""
+    ecosystem = f.package.ecosystem
+    heuristic = ecosystem in HEURISTIC_USAGE
     if f.usage is Usage.PROBABLE:
-        return "provável (" + ", ".join(f.usage_evidence[:2]) + ")"
+        mark = ", heurística" if heuristic else ""
+        return f"provável{mark} (" + ", ".join(f.usage_evidence[:2]) + ")"
     if f.usage is Usage.NOT_FOUND:
-        return "import não encontrado" if f.package.direct else "não importado diretamente"
-    if f.package.ecosystem is not Ecosystem.PYPI:
-        return "não verificado (só Python)"
-    return "—"
+        text = "import não encontrado" if f.package.direct else "não importado diretamente"
+        return f"{text} (heurística)" if heuristic else text
+    if ecosystem is Ecosystem.PYPI:
+        return "—"
+    if ecosystem in USAGE_SCANNED:
+        return "não verificado"
+    return f"não verificado (sem busca de imports para {ecosystem.value})"
 
 
 def _usage_summary(report: AuditReport) -> str | None:

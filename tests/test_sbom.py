@@ -216,6 +216,6 @@ def test_no_usage_scan_for_an_sbom() -> None:
         path=str(SBOM), cache_dir=None, offline=True, no_pip_audit=True, no_nvd=True,
         no_epss=True, no_usage=False, bandit=False,
     )  # fmt: skip
-    assert build_audit(args)._usage is None  # type: ignore[arg-type]
+    assert build_audit(args)._usage == []  # type: ignore[arg-type]
     args.path = str(DIR)
-    assert build_audit(args)._usage is not None  # type: ignore[arg-type]
+    assert build_audit(args)._usage != []  # type: ignore[arg-type]

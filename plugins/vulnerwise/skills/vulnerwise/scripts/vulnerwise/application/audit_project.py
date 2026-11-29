@@ -72,7 +72,8 @@ class AuditProject:
         kev: Exploitation catalog (CISA KEV). Without it, KEV stays "not queried".
         epss: Exploitation prediction (FIRST EPSS).
         severity: CVSS provider for findings without a score (NVD).
-        usage: Import scanner for probable usage.
+        usage: Import scanners for probable usage, one per ecosystem (a single one
+            is accepted too).
         code: Static analyser of the project code (Bandit).
         clock: Source of the report time.
     """
@@ -85,7 +86,7 @@ class AuditProject:
         kev: ExploitCatalog | None = None,
         epss: ExploitPrediction | None = None,
         severity: SeverityProvider | None = None,
-        usage: UsageScanner | None = None,
+        usage: UsageScanner | Sequence[UsageScanner] | None = None,
         code: CodeAnalyzer | None = None,
         clock: Callable[[], datetime] = _now,
     ) -> None:
@@ -94,7 +95,12 @@ class AuditProject:
         self._kev = kev
         self._epss = epss
         self._severity = severity
-        self._usage = usage
+        if usage is None:
+            self._usage: list[UsageScanner] = []
+        elif isinstance(usage, Sequence):
+            self._usage = list(usage)
+        else:
+            self._usage = [usage]
         self._code = code
         self._clock = clock
 
@@ -288,31 +294,33 @@ class AuditProject:
         return out
 
     def _enrich_usage(self, findings: list[Finding], statuses: list[SourceStatus]) -> list[Finding]:
-        """Attach probable usage to findings of packages the scan could check.
+        """Attach probable usage to findings of packages a scan could check.
 
-        The import scan reads Python code, so only PyPI packages are checked; the
-        others keep "unknown", which the reports show as "not checked".
+        Each scanner looks only for packages of its own ecosystem (Python imports
+        for PyPI, JavaScript imports for npm); a scanner with no package to look
+        for is not run. Packages no scanner checked keep "unknown", which the
+        reports show as "not checked".
         """
-        if self._usage is None:
-            return findings
-        names = {
-            f.package.name
-            for f in findings
-            if f.status is not Status.NOT_AFFECTED and f.package.ecosystem is Ecosystem.PYPI
-        }
-        if not names:
-            return findings
-        status, evidence = self._usage.scan(names)
-        statuses.append(status)
-        out: list[Finding] = []
-        for f in findings:
-            if f.package.ecosystem is Ecosystem.PYPI and f.package.name in evidence:
-                ev = evidence[f.package.name]
-                f = replace(
-                    f, usage=Usage.PROBABLE if ev else Usage.NOT_FOUND, usage_evidence=tuple(ev)
-                )
-            out.append(f)
-        return out
+        for scanner in self._usage:
+            ecosystem = getattr(scanner, "ecosystem", Ecosystem.PYPI)
+            names = {
+                f.package.name
+                for f in findings
+                if f.status is not Status.NOT_AFFECTED and f.package.ecosystem is ecosystem
+            }
+            if not names:
+                continue
+            status, evidence = scanner.scan(names)
+            statuses.append(status)
+            out: list[Finding] = []
+            for f in findings:
+                if f.package.ecosystem is ecosystem and f.package.name in evidence:
+                    ev = evidence[f.package.name]
+                    usage = Usage.PROBABLE if ev else Usage.NOT_FOUND
+                    f = replace(f, usage=usage, usage_evidence=tuple(ev))
+                out.append(f)
+            findings = out
+        return findings
 
     # -- grouping --------------------------------------------------------------
 
