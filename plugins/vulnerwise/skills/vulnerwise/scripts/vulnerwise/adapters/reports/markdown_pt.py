@@ -12,7 +12,7 @@ from datetime import datetime
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
-from vulnerwise.adapters.reports._columns import ecosystem_column
+from vulnerwise.adapters.reports._columns import ecosystem_column, split_not_analysed
 from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
 from vulnerwise.domain.ecosystem import Ecosystem
@@ -103,12 +103,19 @@ def _short_list(items: Sequence[str], limit: int = 5) -> str:
 
 
 def _not_analysed(items: Sequence[str]) -> str:
-    """Summary cell for dependencies that could not be audited, named."""
-    noun = "dependência" if len(items) == 1 else "dependências"
-    return (
-        f"{len(items)} {noun} fora dos ecossistemas suportados (PyPI, npm, crates.io, Go), "
-        f"sem verificação de vulnerabilidades: {_short_list(items, 10)}"
-    )
+    """Summary cell for lock files not read and dependencies not audited, named."""
+    files, deps = split_not_analysed(items)
+    parts = []
+    if files:
+        noun = "arquivo de lock não lido" if len(files) == 1 else "arquivos de lock não lidos"
+        parts.append(f"{len(files)} {noun}, sem verificação: {_short_list(files, 10)}")
+    if deps:
+        noun = "dependência" if len(deps) == 1 else "dependências"
+        parts.append(
+            f"{len(deps)} {noun} fora dos ecossistemas suportados (PyPI, npm, crates.io, Go), "
+            f"sem verificação de vulnerabilidades: {_short_list(deps, 10)}"
+        )
+    return ". ".join(parts)
 
 
 def _cvss(f: Finding) -> str:
@@ -234,6 +241,8 @@ class MarkdownPortugueseReportWriter:
         indeterminate = [f for f in report.findings if f.status is Status.INDETERMINATE]
         risk = report.overall
         risk_txt = "Nenhuma vulnerabilidade confirmada" if risk is RiskLevel.NONE else _RISK[risk]
+        if risk is RiskLevel.NONE and not pk and report.not_analysed:
+            risk_txt = "Nada analisado"  # só dependências que não pôde verificar
         rows: list[tuple[str, str]] = [
             ("Risco geral", f"**{risk_txt}**"),
             (

@@ -31,8 +31,9 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | v0.3 plan, decisions E1 to E8 | Approved 2026-11-29, commit `64728e4` |
 | Stage 18 (osv-scanner output recorded) | Done 2026-11-29, commit `dd5c40c` |
 | Stage 19 (osv-scanner reader) | Done 2026-11-29, commit `8d6bef8` |
-| Stages 20 to 23 | Next: stage 20 (options, report and docs for osv-scanner) |
-| Tests | 441 pass (including doctests) |
+| Stage 20 (osv-scanner options, report, docs) | Done 2026-11-29 |
+| Stages 21 to 23 | Next: stage 21 (JavaScript import heuristic) |
+| Tests | 453 pass (including doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
 Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
@@ -42,7 +43,7 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
 4. ~~Pending~~ ✅ SonarLint complexity refactor.
 5. ~~v0.2~~ ✅ more ecosystems, stages 9 to 17, released 0.2.0 on 2026-11-29.
-6. **v0.3** (in progress): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 approved, stages 18 and 19 done.
+6. **v0.3** (in progress): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 approved, stages 18 to 20 done.
 
 ## v0.1: Python, publish-ready
 
@@ -373,11 +374,14 @@ v0.3 reads more lock files through osv-scanner, when the user already has it, an
 - Tests: `tests/test_osv_scanner.py` (20, fake runner on the recorded output); the root `tests/conftest.py` makes the default locator find nothing, so no test can run a real osv-scanner. Mutations of the direct rule, the version check, the exit 128 case and the single probe are all caught.
 - Real run with osv-scanner 2.7.1 found in `~/go/bin` (not on the agent's `PATH`): the yarn fixture is Critical, 7 vulnerabilities in 3 packages; the Ruby fixture exits 3, its three gems not analysed.
 
-### Stage 20: options, report and docs for osv-scanner
+### Stage 20: options, report and docs for osv-scanner ✅
 
-- `--no-osv-scanner`; the sources list and the not-analysed row name osv-scanner; npm upgrade commands also for yarn and pnpm (`yarn up`, `pnpm update`) when the lock says so.
-- SKILL.md: the agent never installs osv-scanner; it tells the user it is optional and links the official install page. README (en, pt), reference/limitations.md: what it adds, that it is not installed, that it queries osv.dev itself.
-- `examples/vulnerable-yarn` (a vulnerable `yarn.lock`); real run with and without osv-scanner.
+- `--no-osv-scanner`, and osv-scanner is not run with `--offline` either (it queries osv.dev). `cli.osv_scanner_reader` builds the reader; `default_readers` takes it, and `AuditProject.run` gets its `status()` as `reader_statuses`, listed first among the consulted sources: version, path and files read (OK), or why not run (SKIPPED), UNAVAILABLE or PARTIAL on failures. Never required, so never degraded.
+- Report: the "Not analysed" row tells lock files not read (`yarn.lock (needs osv-scanner)`) from dependencies outside the supported ecosystems, and the overall risk reads "Nothing analysed" / "Nada analisado" when no dependency could be checked (proposed after the stage 19 run).
+- Commands: yarn, pnpm and bun mirror npm (`yarn add`/`pnpm add`/`bun add` with dev and optional flags; `yarn up -R`, `pnpm update`, `bun update` for transitive packages, forced with `resolutions`, pnpm's `overrides` in `pnpm-workspace.yaml`, or `overrides`), and pdm was added for `pdm.lock` (`pdm add`, `pdm update` with `[tool.pdm.resolution.overrides]`). They appear only when their lock file is in the project; npm stays. Flags and fields checked against each tool's CLI docs on 2026-11-29.
+- SKILL.md: the agent never installs, downloads or builds osv-scanner, nor offers to; on `needs osv-scanner` it says it is optional, where the CLI looked, and links the official install page. READMEs (en, pt) gain an "osv-scanner (optional)" section and a sources row, and their limitations no longer say "PyPI only" (left over from v0.1). reference/limitations.md and reference/report.md, CHANGELOG `[Unreleased]`.
+- `examples/vulnerable-yarn` (hand-written `yarn.lock` v1, no integrity hashes): with osv-scanner, Critical, 37 vulnerabilities in 4 packages, follow-redirects transitive, npm and yarn commands; with `--no-osv-scanner` or `--offline`, the lock is named as not read.
+- Regression: the five earlier examples give identical JSON and Markdown reports before and after (offline, from the cache). Tests: 453.
 
 ### Stage 21: JavaScript import heuristic
 

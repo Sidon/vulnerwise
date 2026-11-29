@@ -1,0 +1,13 @@
+{
+  "name": "vulnerable-yarn",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deliberately vulnerable dependencies for trying vulnerwise with osv-scanner. Do not deploy.",
+  "dependencies": {
+    "axios": "0.21.0",
+    "lodash": "4.17.15"
+  },
+  "devDependencies": {
+    "minimist": "1.2.0"
+  }
+}

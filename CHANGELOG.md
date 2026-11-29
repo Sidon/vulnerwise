@@ -4,6 +4,18 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- Optional osv-scanner reader: when osv-scanner 2 is already installed (on `PATH`, or in `$GOBIN`, `$GOPATH/bin`, `~/go/bin` or the Homebrew directories), it reads `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `pdm.lock` and `pylock.toml`, and the lock files of Ruby, PHP, Gradle, .NET, Dart, Elixir, R, Conan and Haskell. Only its package list is used; vulnerwise queries and evaluates the advisories as for any other lock file. Packages of ecosystems without version rules are named as not analysed. vulnerwise never installs osv-scanner. `examples/vulnerable-yarn` to try it.
+- `--no-osv-scanner`. osv-scanner is also not run with `--offline`, since it queries osv.dev itself.
+- osv-scanner in the consulted sources, with its version, path and the files it read, or why it was not run. A lock file it could not read is named as not analysed (`yarn.lock (needs osv-scanner)`), and a clean result then exits with 3.
+- yarn, pnpm, bun and pdm upgrade commands when their lock file is in the project, with `resolutions` / `overrides` / `[tool.pdm.resolution.overrides]` hints for transitive packages.
+
+### Changed
+
+- The "Not analysed" summary row tells lock files not read from dependencies outside the supported ecosystems. The overall risk reads "Nothing analysed" ("Nada analisado") when no dependency could be checked.
+- The README limitations no longer say "PyPI only".
+
 ## [0.2.0] - 2026-11-29
 
 ### Changed

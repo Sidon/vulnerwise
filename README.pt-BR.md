@@ -10,7 +10,7 @@ A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida, indicaçã
 - uma CVE fora da CISA KEV "não consta no catálogo", o que não quer dizer "não explorada";
 - se uma fonte obrigatória falhar, o relatório fica marcado como **degradado** e a conclusão é limitada.
 
-O vulnerwise não tenta cobrir todos os formatos de lockfile; o [osv-scanner](https://github.com/google/osv-scanner) já faz isso. Ele é a camada que transforma dados de vulnerabilidade numa resposta que um agente pode dar sem exagerar. Objetivos e design em [docs/PROPOSAL.md](docs/PROPOSAL.md) (em inglês).
+O vulnerwise não tenta cobrir todos os formatos de lockfile; o [osv-scanner](https://github.com/google/osv-scanner) já faz isso, e o vulnerwise o usa, quando você o instalou, para ler os lock files que ele não lê sozinho. Ele é a camada que transforma dados de vulnerabilidade numa resposta que um agente pode dar sem exagerar. Objetivos e design em [docs/PROPOSAL.md](docs/PROPOSAL.md) (em inglês).
 
 Estado: v0.2.0 publicada: projetos Python, npm, Cargo e Go, e SBOMs CycloneDX. Veja o [roadmap](docs/PROPOSAL.md#roadmap).
 
@@ -103,6 +103,7 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | `--no-epss` | Não consulta o FIRST EPSS |
 | `--no-pip-audit` | Não roda o pip-audit, mesmo se estiver instalado (ele só verifica pacotes PyPI) |
 | `--no-usage` | Não procura imports no código (só pacotes Python) |
+| `--no-osv-scanner` | Não roda o osv-scanner, mesmo se estiver instalado |
 | `--bandit` | Roda o Bandit no código Python, se estiver instalado |
 | `--cache-dir DIR` | Diretório do cache (padrão: `~/.cache/vulnerwise`) |
 
@@ -113,7 +114,7 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | 0 | Nenhuma vulnerabilidade confirmada, e a análise está completa |
 | 1 | Pelo menos uma dependência afetada |
 | 2 | Erro de uso: caminho inexistente ou nenhum manifesto |
-| 3 | Nada confirmado, mas o resultado está incompleto (versões indeterminadas ou fonte degradada) |
+| 3 | Nada confirmado, mas o resultado está incompleto (versões indeterminadas, fonte degradada, ou lock files e dependências não analisados) |
 
 O código 3 é proposital: na CI, trate-o como "não comprovado limpo", e não como sucesso.
 
@@ -154,6 +155,13 @@ O relatório completo continua com todos os achados e seus detalhes, as dependê
 - Cargo: `Cargo.lock` e `Cargo.toml` (tabelas de dev, build e target, dependências renomeadas e de workspace; membros do workspace são cobertos pelo lock da raiz)
 - Go: `go.mod` (`require`, `// indirect`, `replace` e `exclude`; o `go.sum` não é fonte de versões)
 - SBOMs CycloneDX JSON (1.4 a 1.6), passados como caminho: `bom.json`, `*.bom.json`, `*sbom.json` ou `*.cdx.json`. O ecossistema de cada componente vem do seu purl (`pkg:pypi`, `pkg:npm`, `pkg:cargo`, `pkg:golang`); os demais componentes são listados como não analisados. Um SBOM recebe versões-alvo, mas não comandos, porque não diz qual gerenciador o gerou, nem busca de imports
+- Com o [osv-scanner](https://github.com/google/osv-scanner) 2 instalado (opcional, veja abaixo): `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `pdm.lock` e `pylock.toml`, além dos lock files de Ruby, PHP, Gradle, .NET, Dart, Elixir, R, Conan e Haskell, cujos pacotes são listados como não analisados
+
+### osv-scanner (opcional)
+
+O vulnerwise nunca instala o osv-scanner. Se quiser que os lock files acima sejam lidos, instale-o você mesmo pelas [instruções oficiais](https://google.github.io/osv-scanner/installation/) (por exemplo `go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest`, ou `brew install osv-scanner`). O vulnerwise o procura no `PATH` e depois em `$GOBIN`, `$GOPATH/bin`, `~/go/bin` e nos diretórios do Homebrew, e usa só a versão 2.
+
+Só a lista de pacotes dele é usada: as vulnerabilidades continuam sendo consultadas e avaliadas pelo vulnerwise, então o relatório é igual ao de qualquer outro lock file. O osv-scanner consulta o osv.dev por conta própria, por isso não roda com `--offline`; `--no-osv-scanner` o desliga. Sem ele, um `yarn.lock` aparece no resumo como não analisado (`yarn.lock (needs osv-scanner)`) e a auditoria termina com código 3. A tabela de fontes do relatório mostra a versão e o caminho usados. `examples/vulnerable-yarn` é um projeto para testar.
 
 Em cada diretório e ecossistema, o `pip freeze` prevalece sobre o lock file, que prevalece sobre as declarações; um `package-lock.json` nunca se sobrepõe aos manifestos Python ao lado dele. Ambientes virtuais, `node_modules`, diretórios de build e diretórios marcados como cache, como o `target/` do Cargo, são ignorados. O uso provável só é verificado para pacotes Python; os demais achados aparecem como "não verificado". `examples/vulnerable-node`, `examples/vulnerable-rust` e `examples/vulnerable-go` são projetos para testar, e `examples/vulnerable-sbom/bom.cdx.json` é um SBOM.
 
@@ -166,6 +174,7 @@ Em cada diretório e ecossistema, o `pip freeze` prevalece sobre o lock file, qu
 | [FIRST EPSS](https://www.first.org/epss/) | Probabilidade prevista de exploração nos próximos 30 dias; ordena os achados, nunca altera o nível de risco | não |
 | [NVD](https://nvd.nist.gov) | CVSS quando o OSV não traz nota utilizável | não |
 | pip-audit, Bandit | Verificações extras, só se estiverem instalados | não |
+| [osv-scanner](https://github.com/google/osv-scanner) | Lê lock files do yarn, pnpm, bun, pdm e outros, só se estiver instalado | não |
 
 This product uses the NVD API but is not endorsed or certified by the NVD. (Aviso exigido pelos termos de uso do NVD; os relatórios o exibem sempre que o NVD é consultado.)
 
@@ -179,7 +188,7 @@ Sem chave, o NVD aceita 5 requisições a cada 30 s, então a CLI consulta no m�
 
 ## Limitações
 
-- Só PyPI. Pacotes do sistema, imagens de contêiner e outros índices não são avaliados.
+- Só PyPI, npm, crates.io e Go. Pacotes do sistema, imagens de contêiner, outros ecossistemas e outros índices não são avaliados; os pacotes de outros ecossistemas encontrados pelo osv-scanner são listados como não analisados.
 - Sem lock file nem `pip freeze`, as dependências transitivas não são conhecidas.
 - Marcadores de ambiente não são avaliados: a dependência é auditada mesmo que não se aplique à sua plataforma.
 - O EPSS prevê a exploração de uma CVE em geral, não no seu projeto. Uma nota baixa não é evidência de que a falha não é explorada.

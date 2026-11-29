@@ -4,8 +4,20 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from vulnerwise.adapters.manifests.osv_scanner import FILE_LABELS
 from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.report import AuditReport
+
+
+def split_not_analysed(items: Sequence[str]) -> tuple[list[str], list[str]]:
+    """Split not-analysed entries into lock files not read and dependencies not checked.
+
+    Example:
+        >>> split_not_analysed(["yarn.lock (needs osv-scanner)", "rack@2.0.0 (RubyGems: x)"])
+        (['yarn.lock (needs osv-scanner)'], ['rack@2.0.0 (RubyGems: x)'])
+    """
+    files = [i for i in items if i.endswith(FILE_LABELS)]
+    return files, [i for i in items if not i.endswith(FILE_LABELS)]
 
 
 def is_multi_ecosystem(report: AuditReport) -> bool:

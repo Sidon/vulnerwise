@@ -99,7 +99,11 @@ class AuditProject:
         self._clock = clock
 
     def run(
-        self, project: str, manifests: Sequence[ManifestResult], warnings: Sequence[str] = ()
+        self,
+        project: str,
+        manifests: Sequence[ManifestResult],
+        warnings: Sequence[str] = (),
+        reader_statuses: Sequence[SourceStatus] = (),
     ) -> AuditReport:
         """Audit a project.
 
@@ -107,6 +111,8 @@ class AuditProject:
             project: Name shown in the report title.
             manifests: Manifests read from the project (and ``pip freeze``, if any).
             warnings: Warnings raised before this step, e.g. unreadable files.
+            reader_statuses: States of tools that read the manifests (osv-scanner),
+                listed first among the consulted sources.
 
         Returns:
             The report: sorted findings, grouped unresolved dependencies, source
@@ -118,7 +124,7 @@ class AuditProject:
         packages, resolve_warnings = resolve(manifests)
         all_warnings.extend(resolve_warnings)
 
-        statuses: list[SourceStatus] = []
+        statuses: list[SourceStatus] = list(reader_statuses)
         vulns = self._query_sources(packages, statuses)
         findings = self._evaluate(packages, vulns)
         findings = self._enrich_severity(findings, statuses)

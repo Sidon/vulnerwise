@@ -1,6 +1,8 @@
 """Remediation plan: a target version per package and commands for each package manager.
 
-Commands cover pip, poetry and uv (PyPI), npm, cargo and go. Components read from
+Commands cover pip, poetry, uv and pdm (PyPI), npm, yarn, pnpm and bun, cargo and
+go. pdm, yarn, pnpm and bun commands appear only when their lock file is in the
+project; the others whenever their ecosystem has something to upgrade. Components read from
 an SBOM get a target version but no command, since the SBOM does not say which
 package manager built them.
 
@@ -22,7 +24,23 @@ from vulnerwise.domain.finding import Finding
 from vulnerwise.domain.report import AuditReport
 from vulnerwise.domain.status import Status
 
-TOOLS = ("pip", "poetry", "uv", "npm", "cargo", "go")
+TOOLS = ("pip", "poetry", "uv", "pdm", "npm", "yarn", "pnpm", "bun", "cargo", "go")
+
+LOCK_TOOLS = {
+    "poetry.lock": "poetry",
+    "uv.lock": "uv",
+    "pdm.lock": "pdm",
+    "package-lock.json": "npm",
+    "npm-shrinkwrap.json": "npm",
+    "yarn.lock": "yarn",
+    "pnpm-lock.yaml": "pnpm",
+    "bun.lock": "bun",
+    "Cargo.lock": "cargo",
+    "go.mod": "go",
+}
+"""The package manager each lock file shows the project uses."""
+
+ONLY_WHEN_DETECTED = frozenset({"pdm", "yarn", "pnpm", "bun"})
 
 
 @dataclass(frozen=True)
@@ -144,20 +162,9 @@ def floors(report: AuditReport) -> list[Floor]:
 
 
 def detected_tools(report: AuditReport) -> list[str]:
-    """Package managers the project uses, from its lock files (poetry, uv, npm, cargo, go)."""
-    names = {m.source.rsplit("/", 1)[-1] for m in report.manifests}
-    found = []
-    if "poetry.lock" in names:
-        found.append("poetry")
-    if "uv.lock" in names:
-        found.append("uv")
-    if names & {"package-lock.json", "npm-shrinkwrap.json"}:
-        found.append("npm")
-    if "Cargo.lock" in names:
-        found.append("cargo")
-    if "go.mod" in names:
-        found.append("go")
-    return found
+    """Package managers the project uses, from its lock files (`LOCK_TOOLS`), in `TOOLS` order."""
+    found = {LOCK_TOOLS.get(m.source.rsplit("/", 1)[-1]) for m in report.manifests}
+    return [tool for tool in TOOLS if tool in found]
 
 
 def _merged_specs(report: AuditReport, ecosystem: Ecosystem) -> list[tuple[str, str, bool]]:
@@ -202,13 +209,17 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
         package appears once per tool.
     """
     report = _without_sbom(report)
+    detected = detected_tools(report)
     out: dict[str, list[str]] = {}
     specs = _merged_specs(report, Ecosystem.PYPI)
     if specs:
         out.update(_python_commands(specs))
-    npm = npm_commands(report)
-    if npm:
-        out["npm"] = npm
+        if "pdm" not in detected:
+            del out["pdm"]
+    for tool in NODE_TOOLS:
+        node = node_commands(report, tool)
+        if node and (tool not in ONLY_WHEN_DETECTED or tool in detected):
+            out[tool] = node
     cargo = cargo_commands(report)
     if cargo:
         out["cargo"] = cargo
@@ -254,16 +265,24 @@ def _python_commands(specs: list[tuple[str, str, bool]]) -> dict[str, list[str]]
     out: dict[str, list[str]] = {"pip": [f"pip install --upgrade {quoted}"]}
     poetry: list[str] = []
     uv: list[str] = []
+    pdm: list[str] = []
     direct = [spec for _, spec, is_direct in specs if is_direct]
     if direct:
         poetry.append("poetry add " + " ".join(f'"{s}"' for s in direct))
         uv.append("uv add " + " ".join(f'"{s}"' for s in direct))
+        pdm.append("pdm add " + " ".join(f'"{s}"' for s in direct))
     for name, spec, is_direct in specs:
         if not is_direct:
             poetry.append(f"poetry update {name}  # transitive: check the version in poetry.lock")
             uv.append(f'uv lock --upgrade-package "{spec}"')
+            floor = spec.removeprefix(name)
+            pdm.append(
+                f"pdm update {name}  # transitive: if pdm.lock still has a lower version, add "
+                f'{name} = "{floor}" to [tool.pdm.resolution.overrides] in pyproject.toml'
+            )
     out["poetry"] = poetry
     out["uv"] = uv
+    out["pdm"] = pdm
     return out
 
 
@@ -295,27 +314,68 @@ def _targets(report: AuditReport, ecosystem: Ecosystem) -> dict[str, tuple[str, 
     return out
 
 
-def npm_commands(report: AuditReport) -> list[str]:
-    """Npm commands that raise each affected package to its target.
+@dataclass(frozen=True)
+class _NodeTool:
+    """How one JavaScript package manager adds, updates and forces a version."""
 
-    Direct dependencies are installed with a caret range on the target
-    (``npm install "lodash@^4.17.19"``), with ``--save-dev`` or ``--save-optional``
-    when that is their group, so they stay in the same ``package.json`` section. A
-    peer dependency cannot be installed for the consumer, so its range is to be
-    raised by hand. A transitive one gets ``npm update``; when its dependents'
-    ranges keep it below the target, an ``overrides`` entry forces it, which is
+    add: str
+    dev: str
+    optional: str
+    update: str  # command for a transitive package, before its name
+    why: str  # command that shows the installed versions
+    force: str  # where to force a version, with {name} and {version}
+
+
+NODE_TOOLS = {
+    "npm": _NodeTool(
+        "npm install", " --save-dev", " --save-optional", "npm update", "npm ls",
+        'add "overrides": {{"{name}": "^{version}"}} to package.json',
+    ),
+    "yarn": _NodeTool(
+        "yarn add", " --dev", " --optional", "yarn up -R", "yarn why",
+        'add "resolutions": {{"{name}": "^{version}"}} to package.json (on Yarn 1, '
+        "which has no up -R, do only this)",
+    ),
+    "pnpm": _NodeTool(
+        "pnpm add", " --save-dev", " --save-optional", "pnpm update", "pnpm why",
+        'add "{name}": "^{version}" under overrides in pnpm-workspace.yaml',
+    ),
+    "bun": _NodeTool(
+        "bun add", " --dev", " --optional", "bun update", "bun pm ls --all",
+        'add "overrides": {{"{name}": "^{version}"}} to package.json',
+    ),
+}  # fmt: skip
+"""npm and the alternatives that read the same ``package.json`` (official CLI docs)."""
+
+
+def npm_commands(report: AuditReport) -> list[str]:
+    """Npm commands that raise each affected package to its target; see `node_commands`."""
+    return node_commands(report, "npm")
+
+
+def node_commands(report: AuditReport, tool: str = "npm") -> list[str]:
+    """Commands of one JavaScript package manager that raise each npm package to its target.
+
+    Direct dependencies are added with a caret range on the target
+    (``npm install "lodash@^4.17.19"``), with the dev or optional flag when that
+    is their group, so they stay in the same ``package.json`` section. A peer
+    dependency cannot be installed for the consumer, so its range is to be raised
+    by hand. A transitive one gets the tool's update command; when its dependents'
+    ranges keep it below the target, the tool's override forces it, which is
     stated next to the command.
 
     Args:
         report: The audit result.
+        tool: A key of `NODE_TOOLS`.
 
     Returns:
         The commands, empty when no npm package has a target.
     """
+    spec = NODE_TOOLS[tool]
     targets = sorted(_targets(report, Ecosystem.NPM).items())
     if not targets:
         return []
-    flags = {None: "", "dev": " --save-dev", "optional": " --save-optional"}
+    flags = {None: "", "dev": spec.dev, "optional": spec.optional}
     by_flag: dict[str, list[str]] = {}
     notes: list[str] = []
     for name, (version, direct, group) in targets:
@@ -326,12 +386,13 @@ def npm_commands(report: AuditReport) -> list[str]:
                 f'# {name} is a {group} dependency: raise its range in package.json to "^{version}"'
             )
         else:
+            force = spec.force.format(name=name, version=version)
             notes.append(
-                f"npm update {name}  # transitive: if `npm ls {name}` still shows a version "
-                f'below {version}, add "overrides": {{"{name}": "^{version}"}} to package.json'
+                f"{spec.update} {name}  # transitive: if `{spec.why} {name}` still shows a "
+                f"version below {version}, {force}"
             )
     lines = [
-        f"npm install{flag} {' '.join(by_flag[flag])}" for flag in flags.values() if flag in by_flag
+        f"{spec.add}{flag} {' '.join(by_flag[flag])}" for flag in flags.values() if flag in by_flag
     ]
     return lines + notes
 

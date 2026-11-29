@@ -2,7 +2,7 @@
 
 ## Coverage
 
-- PyPI, npm, crates.io (Cargo) and Go modules, from manifests or from a CycloneDX JSON SBOM. XML and SPDX SBOMs are not read. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
+- PyPI, npm, crates.io (Cargo) and Go modules, from manifests, from a CycloneDX JSON SBOM, or from the lock files osv-scanner reads (below). XML and SPDX SBOMs are not read. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
 - Packages from git, a local path, a URL or an editable install have an unknown version: the declared number does not guarantee a match with a published release.
 - Without a lock file or `pip freeze`, there are no transitive dependencies: only the declared ones are audited.
 - `setup.py` is read statically; lists computed at runtime are not read (a warning says so). Neither is `pyproject.toml` with `dynamic = ["dependencies"]`.
@@ -12,7 +12,7 @@
 
 ### npm
 
-- Only `package-lock.json`, `npm-shrinkwrap.json` and `package.json` are read. `yarn.lock` and `pnpm-lock.yaml` are not; without a `package-lock.json`, the `package.json` ranges are floating, so their findings are indeterminate.
+- `package-lock.json`, `npm-shrinkwrap.json` and `package.json` are read directly. `yarn.lock`, `pnpm-lock.yaml` and `bun.lock` only through osv-scanner (below); without either lock, the `package.json` ranges are floating, so their findings are indeterminate.
 - Workspaces are read, not resolved: each workspace's `package.json` is its own unit, and its ranges are not pinned by the root lock, so they can show as indeterminate even though the lock holds their versions.
 - In a lockfile v1 (npm 5 and 6), every copy of a declared name counts as direct, since v1 does not record which copy the project asked for. v2 and v3 record it.
 - Git, tarball, local-path and `npm:` alias dependencies in `package.json`, and dist-tags such as `latest`, have an unknown version. In the lock, an alias is read under the real package name.
@@ -40,6 +40,15 @@
 - Versions are the ones the SBOM records; one the ecosystem's grammar cannot parse is unknown. A `pkg:golang` purl naming a package inside a module is queried as that path, which OSV may not know.
 - Direct components are the ones the main component depends on in the `dependencies` graph; without that graph, all count as direct (a warning says so). `optional` and `excluded` scopes become the group.
 - No upgrade commands and no import scan: the SBOM does not say which package manager built it, nor where the code is.
+
+### Lock files read through osv-scanner
+
+- `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `pdm.lock`, `pylock.toml`, and the locks of Ruby (`Gemfile.lock`, `gems.locked`), PHP (`composer.lock`), Gradle, NuGet (`packages.lock.json`), Dart, Elixir, R, Conan and Haskell are read only through [osv-scanner](https://github.com/google/osv-scanner) 2, when it is already installed. vulnerwise never installs, downloads or builds it. It is looked for on `PATH`, then in `$GOBIN`, `$GOPATH/bin`, `~/go/bin` and the Homebrew directories; version 1 is not used.
+- Only its package list is used: advisories are queried and evaluated by vulnerwise, as for every other manifest. osv-scanner still queries osv.dev itself, since it has no packages-only mode, so it is not run with `--offline`. `--no-resolve` is always passed, so it makes no deps.dev or Maven Central requests.
+- Without osv-scanner (missing, version 1, `--no-osv-scanner`, `--offline`), or when it fails on a file, that lock file is named in the summary as not analysed and the exit code is 3. It is never counted as clean.
+- osv-scanner gives no line and no direct/transitive flag. The evidence is the file; the direct ones come from the `package.json` or `pyproject.toml` next to the lock, and without it all count as direct (a warning says so).
+- Packages of ecosystems vulnerwise has no version rules for (RubyGems, Packagist, Maven, NuGet...) are named as not analysed: their advisories are not evaluated.
+- `pom.xml` and other declaration files are not handed to it.
 
 ## Evaluation
 

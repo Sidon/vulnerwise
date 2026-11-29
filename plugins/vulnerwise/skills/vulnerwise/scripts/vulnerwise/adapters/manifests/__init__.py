@@ -44,12 +44,13 @@ def skip_dir(parent: Path, name: str) -> bool:
     return (parent / name / "CACHEDIR.TAG").is_file()
 
 
-def default_readers(osv_scanner: bool = True) -> list[ManifestReader]:
+def default_readers(osv_scanner: OsvScannerReader | None = None) -> list[ManifestReader]:
     """Return one reader per supported format; the first match wins in `discover`.
 
     Args:
-        osv_scanner: False turns off the osv-scanner reader; the lock files only it
-            reads are then named as not analysed.
+        osv_scanner: The osv-scanner reader to use, so the caller can configure it
+            and read its `OsvScannerReader.status` afterwards; None makes a default
+            one. It comes last, so native readers keep their own files.
     """
     return [
         RequirementsReader(),
@@ -65,7 +66,7 @@ def default_readers(osv_scanner: bool = True) -> list[ManifestReader]:
         CargoTomlReader(),
         GoModReader(),
         CycloneDxReader(),
-        OsvScannerReader(enabled=osv_scanner),
+        osv_scanner or OsvScannerReader(),
     ]
 
 

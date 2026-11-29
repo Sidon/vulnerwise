@@ -10,7 +10,7 @@ It answers with evidence. Every ID, CVSS score, fixed version, exploitation flag
 - a CVE missing from CISA KEV is "not in the catalog", not "not exploited";
 - if a required source fails, the report is marked **degraded** and its conclusion is limited.
 
-vulnerwise does not try to cover every lockfile format; [osv-scanner](https://github.com/google/osv-scanner) already does that. It is the layer that turns vulnerability data into an answer an agent can give without overstating it. See [docs/PROPOSAL.md](docs/PROPOSAL.md) for the goals and design.
+vulnerwise does not try to cover every lockfile format; [osv-scanner](https://github.com/google/osv-scanner) already does that, and vulnerwise uses it, when you have installed it, to read the lock files it has no reader for. It is the layer that turns vulnerability data into an answer an agent can give without overstating it. See [docs/PROPOSAL.md](docs/PROPOSAL.md) for the goals and design.
 
 Status: v0.2.0 released: Python, npm, Cargo and Go projects, and CycloneDX SBOMs. See the [roadmap](docs/PROPOSAL.md#roadmap).
 
@@ -101,6 +101,7 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | `--no-epss` | Do not query FIRST EPSS |
 | `--no-pip-audit` | Do not run pip-audit even if it is installed (it only checks PyPI packages) |
 | `--no-usage` | Do not scan the code for imports (Python packages only) |
+| `--no-osv-scanner` | Do not run osv-scanner even if it is installed |
 | `--bandit` | Run Bandit on the Python code, if it is installed |
 | `--cache-dir DIR` | Cache directory (default: `~/.cache/vulnerwise`) |
 
@@ -111,7 +112,7 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | 0 | No confirmed vulnerability, and the analysis is complete |
 | 1 | At least one affected dependency |
 | 2 | Usage error: path not found, or no manifest |
-| 3 | Nothing confirmed, but the result is incomplete (indeterminate versions or a degraded source) |
+| 3 | Nothing confirmed, but the result is incomplete (indeterminate versions, a degraded source, or lock files and dependencies not analysed) |
 
 Code 3 is deliberate: in CI, treat it as "not proven clean", not as success.
 
@@ -152,6 +153,13 @@ The full report continues with every finding and its details, the dependencies w
 - Cargo: `Cargo.lock` and `Cargo.toml` (dev, build and target tables, renamed and workspace dependencies; workspace members are covered by the root lock)
 - Go: `go.mod` (`require`, `// indirect`, `replace` and `exclude`; `go.sum` is not a version source)
 - CycloneDX JSON SBOMs (1.4 to 1.6), passed as the path: `bom.json`, `*.bom.json`, `*sbom.json` or `*.cdx.json`. Each component's ecosystem comes from its purl (`pkg:pypi`, `pkg:npm`, `pkg:cargo`, `pkg:golang`); other components are named as not analysed. An SBOM gets target versions but no commands, since it does not say which package manager built it, and no import scan
+- With [osv-scanner](https://github.com/google/osv-scanner) 2 installed (optional, see below): `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `pdm.lock` and `pylock.toml`, plus the lock files of Ruby, PHP, Gradle, .NET, Dart, Elixir, R, Conan and Haskell, whose packages are named as not analysed
+
+### osv-scanner (optional)
+
+vulnerwise never installs osv-scanner. If you want the lock files above read, install it yourself from its [official instructions](https://google.github.io/osv-scanner/installation/) (for example `go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest`, or `brew install osv-scanner`). vulnerwise looks for it on `PATH`, then in `$GOBIN`, `$GOPATH/bin`, `~/go/bin` and the Homebrew directories, and uses only version 2.
+
+Only its package list is used: advisories are still queried and evaluated by vulnerwise, so the report reads the same as for any other lock file. osv-scanner queries osv.dev itself, so it is not run with `--offline`; `--no-osv-scanner` turns it off. Without it, a `yarn.lock` is named in the summary as not analysed (`yarn.lock (needs osv-scanner)`) and the audit exits with 3. The report's sources table shows the version and path used. `examples/vulnerable-yarn` is a project to try it on.
 
 Within each directory and ecosystem, `pip freeze` takes precedence over a lock file, which takes precedence over declarations; a `package-lock.json` never overrides the Python manifests next to it. Virtualenvs, `node_modules`, build directories and cache-tagged directories such as Cargo's `target/` are skipped. Probable usage is checked for Python packages only; other findings show "not checked". `examples/vulnerable-node`, `examples/vulnerable-rust` and `examples/vulnerable-go` are projects to try it on, and `examples/vulnerable-sbom/bom.cdx.json` is an SBOM.
 
@@ -164,6 +172,7 @@ Within each directory and ecosystem, `pip freeze` takes precedence over a lock f
 | [FIRST EPSS](https://www.first.org/epss/) | Predicted probability of exploitation in the next 30 days; orders findings, never changes the risk level | no |
 | [NVD](https://nvd.nist.gov) | CVSS when OSV has no usable score | no |
 | pip-audit, Bandit | Extra checks, only if installed | no |
+| [osv-scanner](https://github.com/google/osv-scanner) | Reads yarn, pnpm, bun, pdm and other lock files, only if installed | no |
 
 This product uses the NVD API but is not endorsed or certified by the NVD. Reports print this notice whenever NVD was consulted.
 
@@ -177,7 +186,7 @@ NVD allows 5 requests per 30 s without a key, so the CLI looks up at most 10 CVE
 
 ## Limitations
 
-- PyPI only. System packages, container images and other indexes are not evaluated.
+- PyPI, npm, crates.io and Go only. System packages, container images, other ecosystems and other indexes are not evaluated; other ecosystems' packages found by osv-scanner are named as not analysed.
 - Without a lock file or `pip freeze`, transitive dependencies are unknown.
 - Environment markers are not evaluated: a dependency is audited even if it does not apply to your platform.
 - EPSS predicts exploitation of a CVE in general, not in your project. A low score is not evidence that the flaw is not exploited.

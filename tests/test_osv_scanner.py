@@ -7,6 +7,7 @@ osv.dev). The conftest also makes the default locator find nothing.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -18,15 +19,29 @@ from vulnerwise.adapters.ecosystems import ALL_RULES
 from vulnerwise.adapters.manifests import default_readers, discover
 from vulnerwise.adapters.manifests.osv_scanner import (
     INSTALL_URL,
+    OFFLINE,
+    TURNED_OFF,
     OsvScannerReader,
     candidate_dirs,
     locate_osv_scanner,
 )
+from vulnerwise.adapters.reports import remediation
+from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
+from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
 from vulnerwise.application import AuditProject
 from vulnerwise.application.resolve import resolve
-from vulnerwise.cli import EXIT_INCOMPLETE, exit_code
-from vulnerwise.domain import AffectedRange, Ecosystem, PinKind, Status, Vulnerability
-from vulnerwise.ports import ManifestKind
+from vulnerwise.cli import EXIT_INCOMPLETE, exit_code, main
+from vulnerwise.domain import (
+    AffectedRange,
+    Ecosystem,
+    Package,
+    PinKind,
+    Status,
+    Version,
+    Vulnerability,
+)
+from vulnerwise.domain.report import AuditReport, SourceState
+from vulnerwise.ports import ManifestKind, ManifestResult
 
 DIR = Path(__file__).parent / "fixtures" / "osv_scanner"
 EXE = "/opt/bin/osv-scanner"
@@ -161,7 +176,7 @@ def test_command_line_and_single_version_check() -> None:
             _reader(FakeRunner(version="1.9.2")),
             f"osv-scanner at {EXE} is version 1.9.2; version 2 is needed ({INSTALL_URL})",
         ),
-        (OsvScannerReader(enabled=False), "osv-scanner is turned off (--no-osv-scanner)"),
+        (OsvScannerReader(disabled=TURNED_OFF), TURNED_OFF),
     ],
 )
 def test_no_usable_osv_scanner(reader: OsvScannerReader, expected: str) -> None:
@@ -175,7 +190,7 @@ def test_turned_off_never_runs() -> None:
     def runner(*_: object, **__: object) -> subprocess.CompletedProcess[str]:
         raise AssertionError("osv-scanner was run")
 
-    reader = OsvScannerReader(enabled=False, locate=lambda: (EXE, []), runner=runner)
+    reader = OsvScannerReader(disabled=TURNED_OFF, locate=lambda: (EXE, []), runner=runner)
     reader.read(DIR / "yarn" / "yarn.lock", DIR)
 
 
@@ -259,3 +274,171 @@ def test_audit_with_a_yarn_lock_and_a_gemfile_lock() -> None:
         "ruby", [ruby]
     )
     assert len(rep.not_analysed) == 3 and exit_code(rep) == EXIT_INCOMPLETE
+
+
+# -- stage 20: status, options, report wording and commands --------------------------
+
+
+def test_status_names_version_path_and_files() -> None:
+    reader = _reader(FakeRunner())
+    assert reader.status() is None  # nothing offered to it
+    reader.read(DIR / "yarn" / "yarn.lock", DIR)
+    reader.read(DIR / "ruby" / "Gemfile.lock", DIR)
+    status = reader.status()
+    assert status is not None and status.name == "osv-scanner"
+    assert (status.state, status.required, status.degraded) == (SourceState.OK, False, False)
+    assert status.detail == (
+        f"version 2.7.1 at {EXE}; read yarn/yarn.lock (3), ruby/Gemfile.lock (3)"
+    )
+    assert status.url == "https://github.com/google/osv-scanner" and status.retrieved_at
+
+
+def test_status_after_failures() -> None:
+    reader = _reader(FakeRunner(returncode=127, stdout=""))
+    reader.read(DIR / "yarn" / "yarn.lock", DIR)
+    status = reader.status()
+    assert status is not None and status.state is SourceState.UNAVAILABLE and not status.degraded
+    assert status.detail.endswith("; failed on yarn/yarn.lock")
+    mixed = _reader(FakeRunner())
+    mixed.read(DIR / "yarn" / "yarn.lock", DIR)
+    mixed._runner = FakeRunner(returncode=127, stdout="")
+    mixed.read(DIR / "pdm" / "pdm.lock", DIR)
+    status = mixed.status()
+    assert status is not None and status.state is SourceState.PARTIAL
+
+
+def _yarn_project(tmp_path: Path) -> Path:
+    tmp_path.mkdir()
+    for name in ("yarn.lock", "package.json"):
+        (tmp_path / name).write_text((DIR / "yarn" / name).read_text())
+    return tmp_path
+
+
+def _factory(_: object) -> AuditProject:
+    return AuditProject([FakeSource(vulns=[])], rules=ALL_RULES, clock=lambda: NOW)
+
+
+@pytest.mark.parametrize(
+    ("options", "why"),
+    [
+        ([], "osv-scanner not found (looked in PATH)"),
+        (["--no-osv-scanner"], TURNED_OFF),
+        (["--offline"], OFFLINE),
+    ],
+)
+def test_cli_names_osv_scanner_when_it_was_not_run(
+    tmp_path: Path, options: list[str], why: str
+) -> None:
+    out = tmp_path / "r.json"
+    project = _yarn_project(tmp_path / "web")
+    code = main(["audit", str(project), "--format", "json", "-o", str(out), *options],
+                audit_factory=_factory)  # fmt: skip
+    data = json.loads(out.read_text())
+    assert code == EXIT_INCOMPLETE
+    assert data["not_analysed"] == ["yarn.lock (needs osv-scanner)"]
+    [status] = [s for s in data["sources"] if s["name"] == "osv-scanner"]
+    assert status["state"] == "skipped" and status["detail"].startswith(
+        f"yarn.lock not read: {why}"
+    )
+
+
+def test_nothing_analysed_wording() -> None:
+    ruby = _read("ruby/Gemfile.lock")
+    rep = AuditProject([FakeSource(vulns=[])], rules=ALL_RULES, clock=lambda: NOW).run(
+        "ruby", [ruby]
+    )
+    assert "| Overall risk | **Nothing analysed** |" in MarkdownEnglishReportWriter().render(rep)
+    assert "| Risco geral | **Nada analisado** |" in MarkdownPortugueseReportWriter().render(rep)
+    # With something analysed, the usual wording stays.
+    yarn = _read("yarn/yarn.lock")
+    rep = AuditProject([FakeSource(vulns=[])], rules=ALL_RULES, clock=lambda: NOW).run(
+        "mixed", [yarn, ruby]
+    )
+    assert "**No confirmed vulnerability**" in MarkdownEnglishReportWriter().render(rep)
+
+
+def _lock_report(lock: str, packages: list[Package], ecosystem: Ecosystem) -> AuditReport:
+    fixed = "2.0.0"
+    vulns = [
+        Vulnerability(
+            f"V-{p.name}", p.name, ranges=(AffectedRange(None, fixed),), ecosystem=ecosystem
+        )
+        for p in packages
+    ]
+    manifest = ManifestResult(lock, ManifestKind.LOCK, packages, ecosystem=ecosystem)
+    return AuditProject([FakeSource(vulns=vulns)], rules=ALL_RULES, clock=lambda: NOW).run(
+        "app", [manifest]
+    )
+
+
+def _npm(lock: str, name: str, direct: bool = True, group: str | None = None) -> Package:
+    return Package(name, Version.locked("1.0.0"), lock, direct, group=group, ecosystem=NPM)
+
+
+@pytest.mark.parametrize(
+    ("lock", "tool", "expected"),
+    [
+        ("yarn.lock", "yarn", [
+            'yarn add "a@^2.0.0"',
+            'yarn add --dev "b@^2.0.0"',
+            "yarn up -R e  # transitive: if `yarn why e` still shows a version below 2.0.0, "
+            'add "resolutions": {"e": "^2.0.0"} to package.json (on Yarn 1, which has no '
+            "up -R, do only this)",
+        ]),
+        ("pnpm-lock.yaml", "pnpm", [
+            'pnpm add "a@^2.0.0"',
+            'pnpm add --save-dev "b@^2.0.0"',
+            "pnpm update e  # transitive: if `pnpm why e` still shows a version below 2.0.0, "
+            'add "e": "^2.0.0" under overrides in pnpm-workspace.yaml',
+        ]),
+        ("bun.lock", "bun", [
+            'bun add "a@^2.0.0"',
+            'bun add --dev "b@^2.0.0"',
+            "bun update e  # transitive: if `bun pm ls --all e` still shows a version below "
+            '2.0.0, add "overrides": {"e": "^2.0.0"} to package.json',
+        ]),
+    ],
+)  # fmt: skip
+def test_node_commands_for_the_detected_tool(lock: str, tool: str, expected: list[str]) -> None:
+    rep = _lock_report(
+        lock, [_npm(lock, "a"), _npm(lock, "b", group="dev"), _npm(lock, "e", direct=False)], NPM
+    )
+    cmds = remediation.commands(rep)
+    assert cmds[tool] == expected
+    # npm stays (package.json is npm's format); the other alternatives do not appear.
+    assert set(cmds) == {"npm", tool}
+    assert remediation.detected_tools(rep) == [tool]
+
+
+def test_pdm_commands_only_with_a_pdm_lock() -> None:
+    def py(lock: str, name: str, direct: bool) -> Package:
+        return Package(name, Version.locked("1.0.0"), lock, direct)
+
+    rep = _lock_report("pdm.lock", [py("pdm.lock", "a", True), py("pdm.lock", "t", False)],
+                       Ecosystem.PYPI)  # fmt: skip
+    assert remediation.commands(rep)["pdm"] == [
+        'pdm add "a>=2.0.0"',
+        "pdm update t  # transitive: if pdm.lock still has a lower version, add "
+        't = ">=2.0.0" to [tool.pdm.resolution.overrides] in pyproject.toml',
+    ]
+    rep = _lock_report("uv.lock", [py("uv.lock", "a", True)], Ecosystem.PYPI)
+    assert "pdm" not in remediation.commands(rep)
+
+
+def test_not_analysed_row_tells_files_from_dependencies() -> None:
+    missing = OsvScannerReader(locate=lambda: (None, ["PATH"]))
+    yarn = missing.read(DIR / "yarn" / "yarn.lock", DIR / "yarn")
+    ruby = _read("ruby/Gemfile.lock")
+    rep = AuditProject([FakeSource(vulns=[])], rules=ALL_RULES, clock=lambda: NOW).run(
+        "mixed", [yarn, ruby]
+    )
+    en = MarkdownEnglishReportWriter().render(rep)
+    assert (
+        "| Not analysed | 1 lock file not read, so not checked: yarn.lock (needs osv-scanner). "
+        "3 dependencies outside the supported ecosystems"
+    ) in en
+    pt = MarkdownPortugueseReportWriter().render(rep)
+    assert (
+        "| Não analisado | 1 arquivo de lock não lido, sem verificação: yarn.lock (needs "
+        "osv-scanner). 3 dependências fora dos ecossistemas suportados"
+    ) in pt

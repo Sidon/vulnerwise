@@ -28,6 +28,7 @@ from vulnerwise.adapters.infra.http import OfflineTransport, Transport, UrllibTr
 from vulnerwise.adapters.infra.usage import ImportScanner
 from vulnerwise.adapters.manifests import default_readers, discover, read_pip_freeze
 from vulnerwise.adapters.manifests.cyclonedx import CycloneDxReader
+from vulnerwise.adapters.manifests.osv_scanner import OFFLINE, TURNED_OFF, OsvScannerReader
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
 from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
 from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
@@ -101,12 +102,25 @@ def exit_code(report: AuditReport) -> int:
     return EXIT_INCOMPLETE
 
 
-def _read_manifests(root: Path) -> tuple[list[ManifestResult], list[str]]:
+def osv_scanner_reader(args: argparse.Namespace) -> OsvScannerReader:
+    """The osv-scanner reader the options allow.
+
+    It is not run with ``--no-osv-scanner``, nor with ``--offline``, since it
+    queries osv.dev itself. It is never installed: see `OsvScannerReader`.
+    """
+    if args.no_osv_scanner:
+        return OsvScannerReader(disabled=TURNED_OFF)
+    return OsvScannerReader(disabled=OFFLINE if args.offline else None)
+
+
+def _read_manifests(
+    root: Path, osv_scanner: OsvScannerReader
+) -> tuple[list[ManifestResult], list[str]]:
     """Discover and read the manifests; unreadable files become warnings."""
     base = root if root.is_dir() else root.parent
     results: list[ManifestResult] = []
     warnings: list[str] = []
-    for path, reader in discover(root, default_readers()):
+    for path, reader in discover(root, default_readers(osv_scanner)):
         try:
             results.append(reader.read(path, base))
         except (OSError, UnicodeError) as exc:
@@ -128,7 +142,8 @@ def _parser() -> argparse.ArgumentParser:
         prog="vulnerwise",
         description=(
             "Audit known vulnerabilities in Python, npm, Cargo and Go project dependencies, "
-            "or in a CycloneDX SBOM."
+            "or in a CycloneDX SBOM. More lock files (yarn, pnpm, bun, pdm) are read when "
+            "osv-scanner 2 is installed."
         ),
     )
     parser.add_argument("--version", action="version", version=f"vulnerwise {__version__}")
@@ -160,6 +175,12 @@ def _parser() -> argparse.ArgumentParser:
         help="do not search the code for imports of Python packages",
     )
     audit.add_argument(
+        "--no-osv-scanner",
+        action="store_true",
+        help="do not use an installed osv-scanner to read yarn, pnpm, bun, pdm and other "
+        "lock files (it is optional and never installed by vulnerwise)",
+    )
+    audit.add_argument(
         "--bandit", action="store_true", help="run Bandit on the Python code if installed"
     )
     audit.add_argument("--cache-dir", help="cache directory (default: ~/.cache/vulnerwise)")
@@ -185,7 +206,8 @@ def main(argv: Sequence[str] | None = None, audit_factory: AuditFactory = build_
         print(f"vulnerwise: path not found: {args.path}", file=sys.stderr)
         return EXIT_ERROR
 
-    manifests, warnings = _read_manifests(root)
+    osv_scanner = osv_scanner_reader(args)
+    manifests, warnings = _read_manifests(root, osv_scanner)
     if args.freeze_file:
         try:
             manifests.append(_read_freeze(args.freeze_file))
@@ -196,14 +218,16 @@ def main(argv: Sequence[str] | None = None, audit_factory: AuditFactory = build_
         print(
             "vulnerwise: no manifest found (Python: requirements*.txt, pyproject.toml, "
             "poetry.lock, uv.lock, Pipfile.lock, setup.cfg, setup.py; npm: "
-            "package-lock.json, package.json; Cargo: Cargo.lock, Cargo.toml; Go: go.mod). "
-            "Pass a CycloneDX SBOM (bom.json, *.cdx.json) as the path, or pip freeze "
-            "output with --freeze-file.",
+            "package-lock.json, package.json; Cargo: Cargo.lock, Cargo.toml; Go: go.mod; "
+            "with osv-scanner installed: yarn.lock, pnpm-lock.yaml, bun.lock, pdm.lock, "
+            "pylock.toml and others). Pass a CycloneDX SBOM (bom.json, *.cdx.json) as the "
+            "path, or pip freeze output with --freeze-file.",
             file=sys.stderr,
         )
         return EXIT_ERROR
 
-    report = audit_factory(args).run(root.name, manifests, warnings)
+    status = osv_scanner.status()
+    report = audit_factory(args).run(root.name, manifests, warnings, (status,) if status else ())
     if args.format == "json":
         writer: ReportWriter = JsonReportWriter()
     elif args.lang == "pt-BR":

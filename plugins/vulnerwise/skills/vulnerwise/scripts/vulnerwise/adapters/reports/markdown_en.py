@@ -13,7 +13,7 @@ from datetime import datetime
 
 from vulnerwise import __version__
 from vulnerwise.adapters.reports import remediation
-from vulnerwise.adapters.reports._columns import ecosystem_column
+from vulnerwise.adapters.reports._columns import ecosystem_column, split_not_analysed
 from vulnerwise.adapters.sources import nvd
 from vulnerwise.domain.code_issue import IssueLevel
 from vulnerwise.domain.ecosystem import Ecosystem
@@ -70,12 +70,19 @@ def _short_list(items: Sequence[str], limit: int = 5) -> str:
 
 
 def _not_analysed(items: Sequence[str]) -> str:
-    """Summary cell for dependencies that could not be audited, named."""
-    noun = "dependency" if len(items) == 1 else "dependencies"
-    return (
-        f"{len(items)} {noun} outside the supported ecosystems (PyPI, npm, crates.io, Go), "
-        f"so not checked for vulnerabilities: {_short_list(items, 10)}"
-    )
+    """Summary cell for lock files not read and dependencies not audited, named."""
+    files, deps = split_not_analysed(items)
+    parts = []
+    if files:
+        noun = "lock file" if len(files) == 1 else "lock files"
+        parts.append(f"{len(files)} {noun} not read, so not checked: {_short_list(files, 10)}")
+    if deps:
+        noun = "dependency" if len(deps) == 1 else "dependencies"
+        parts.append(
+            f"{len(deps)} {noun} outside the supported ecosystems (PyPI, npm, crates.io, Go), "
+            f"so not checked for vulnerabilities: {_short_list(deps, 10)}"
+        )
+    return ". ".join(parts)
 
 
 def _cvss(finding: Finding) -> str:
@@ -176,6 +183,8 @@ class MarkdownEnglishReportWriter:
             if report.overall is RiskLevel.NONE
             else report.overall.value
         )
+        if report.overall is RiskLevel.NONE and not packages and report.not_analysed:
+            risk_text = "Nothing analysed"  # only dependencies it could not check
         rows = [
             ("Overall risk", f"**{risk_text}**"),
             (

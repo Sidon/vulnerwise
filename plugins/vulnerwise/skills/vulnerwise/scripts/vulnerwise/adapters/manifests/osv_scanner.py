@@ -31,16 +31,25 @@ import shutil
 import subprocess
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from vulnerwise.adapters.manifests._common import exact_version, rel
 from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.package import Package
+from vulnerwise.domain.report import SourceState, SourceStatus
 from vulnerwise.ports.manifest_reader import ManifestKind, ManifestResult
 
 NAME = "osv-scanner"
 INSTALL_URL = "https://google.github.io/osv-scanner/installation/"
+PROJECT_URL = "https://github.com/google/osv-scanner"
+TURNED_OFF = "osv-scanner is turned off (--no-osv-scanner)"
+OFFLINE = "offline mode: osv-scanner queries osv.dev, so it is not run"
+NEEDS = "needs osv-scanner"
+FAILED = "osv-scanner failed"
+FILE_LABELS = (f"({NEEDS})", f"({FAILED})")
+"""Endings of a not-analysed entry that names a lock file, not a dependency."""
 SUPPORTED_MAJOR = 2
 TIMEOUT = 300.0
 
@@ -159,13 +168,16 @@ class OsvScannerReader:
     transitive and the declaration marks the direct ones when the directory is
     resolved; without it, all count as direct and a warning says so.
 
+    After the reads, `status` gives the line for the report's consulted sources.
+
     Args:
-        enabled: False skips osv-scanner entirely (``--no-osv-scanner``); its files
-            are then named as not analysed.
+        disabled: Why osv-scanner must not run (`TURNED_OFF`, `OFFLINE`), or None;
+            when set, it is never run and its files are named as not analysed.
         locate: Finds the executable; defaults to `locate_osv_scanner` (replaced
             in tests).
         runner: Runs the subprocess (replaced in tests).
         timeout: Seconds before one run is abandoned.
+        clock: Time of the run, for `status`.
     """
 
     name = NAME
@@ -173,16 +185,19 @@ class OsvScannerReader:
 
     def __init__(
         self,
-        enabled: bool = True,
+        disabled: str | None = None,
         locate: Locator | None = None,
         runner: Runner = subprocess.run,
         timeout: float = TIMEOUT,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        self._enabled = enabled
+        self._disabled = disabled
         self._locate = locate
         self._runner = runner
         self._timeout = timeout
+        self._clock = clock
         self._probe: Scanner | str | None = None
+        self._files: dict[str, int | None] = {}  # source -> entries read; None if failed
 
     def can_read(self, path: Path) -> bool:
         """True for the file names in `LOCK_FILES`; osv-scanner is not run here."""
@@ -197,8 +212,8 @@ class OsvScannerReader:
 
     def _find(self) -> Scanner | str:
         """Locate the binary and check that it is version 2; a string says why not."""
-        if not self._enabled:
-            return "osv-scanner is turned off (--no-osv-scanner)"
+        if self._disabled:
+            return self._disabled
         exe, looked = (self._locate or locate_osv_scanner)()
         if exe is None:
             return (
@@ -224,6 +239,37 @@ class OsvScannerReader:
         """Run one command with a timeout, capturing text output."""
         return self._runner(cmd, capture_output=True, text=True, timeout=self._timeout, check=False)
 
+    def status(self) -> SourceStatus | None:
+        """The state of osv-scanner in this run, for the report's consulted sources.
+
+        Returns:
+            None when no file was offered to it. SKIPPED when it was not run
+            (missing, version 1, turned off, offline); UNAVAILABLE when every run
+            failed; PARTIAL when some did; otherwise OK, naming the version, the
+            path and each file read with its number of entries. Never required: a
+            file it could not read is listed as not analysed instead.
+        """
+        if not self._files:
+            return None
+        scanner = self.scanner
+        files = ", ".join(self._files)
+        if isinstance(scanner, str):
+            return SourceStatus(
+                NAME, SourceState.SKIPPED, f"{files} not read: {scanner}", PROJECT_URL,
+                required=False,
+            )  # fmt: skip
+        read = [f"{s} ({n})" for s, n in self._files.items() if n is not None]
+        failed = [s for s, n in self._files.items() if n is None]
+        detail = f"version {scanner.version} at {scanner.path}"
+        if read:
+            detail += f"; read {', '.join(read)}"
+        if failed:
+            detail += f"; failed on {', '.join(failed)}"
+        state = SourceState.UNAVAILABLE if not read else SourceState.OK
+        if read and failed:
+            state = SourceState.PARTIAL
+        return SourceStatus(NAME, state, detail, PROJECT_URL, self._clock(), required=False)
+
     def read(self, path: Path, root: Path) -> ManifestResult:
         """Read one lock file through osv-scanner; see `ManifestReader.read`.
 
@@ -231,12 +277,21 @@ class OsvScannerReader:
         `ManifestResult.not_analysed` with a warning, so the audit is incomplete
         rather than clean.
         """
+        result = self._read(path, root)
+        failed = f"{result.source} ({FAILED})" in result.not_analysed
+        self._files[result.source] = (
+            None if failed else len(result.packages) + len(result.not_analysed)
+        )
+        return result
+
+    def _read(self, path: Path, root: Path) -> ManifestResult:
+        """Run osv-scanner on one file and convert its output (see `read`)."""
         source = rel(path, root)
         ecosystem = LOCK_FILES.get(path.name)
         result = ManifestResult(source=source, kind=self.kind, ecosystem=ecosystem)
         scanner = self.scanner
         if isinstance(scanner, str):
-            return _not_read(result, scanner, "needs osv-scanner")
+            return _not_read(result, scanner, NEEDS)
         cmd = [scanner.path, "scan", "source", "--format", "json", "--all-packages",
                "--no-resolve", "--lockfile", f":{path.resolve()}"]  # fmt: skip
         try:
@@ -305,9 +360,7 @@ def _entries(data: Any) -> list[dict[str, Any]]:
     return out
 
 
-def _not_read(
-    result: ManifestResult, why: str, label: str = "osv-scanner failed"
-) -> ManifestResult:
+def _not_read(result: ManifestResult, why: str, label: str = FAILED) -> ManifestResult:
     """Mark a lock file as not read: a warning, and its name in `not_analysed`."""
     result.warnings.append(f"{result.source}: not read: {why}")
     result.not_analysed.append(f"{result.source} ({label})")
