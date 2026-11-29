@@ -71,7 +71,7 @@ _STATE = {
     SourceState.UNAVAILABLE: "indisponível",
     SourceState.SKIPPED: "não executada",
 }
-_KIND = {"declared": "declarado", "environment": "ambiente", "lock": "lock"}
+_KIND = {"declared": "declarado", "environment": "ambiente", "lock": "lock", "sbom": "SBOM"}
 
 
 def _n(count: int, singular: str, plural: str) -> str:
@@ -100,6 +100,15 @@ def _short_list(items: Sequence[str], limit: int = 5) -> str:
     """Join the first `limit` items and say how many more there are."""
     shown = ", ".join(items[:limit])
     return shown + (f" e mais {len(items) - limit}" if len(items) > limit else "")
+
+
+def _not_analysed(items: Sequence[str]) -> str:
+    """Summary cell for dependencies that could not be audited, named."""
+    noun = "dependência" if len(items) == 1 else "dependências"
+    return (
+        f"{len(items)} {noun} fora dos ecossistemas suportados (PyPI, npm, crates.io, Go), "
+        f"sem verificação de vulnerabilidades: {_short_list(items, 10)}"
+    )
 
 
 def _cvss(f: Finding) -> str:
@@ -256,6 +265,11 @@ class MarkdownPortugueseReportWriter:
                 if report.code_issues
                 else ()
             ),
+            *(
+                (("Não analisado", _not_analysed(report.not_analysed)),)
+                if report.not_analysed
+                else ()
+            ),
             (
                 "Manifestos",
                 "; ".join(
@@ -397,6 +411,13 @@ class MarkdownPortugueseReportWriter:
             )
         if no_fix:
             out.append("")
+        if remediation.sbom_targets(report):
+            out += [
+                "Componentes lidos de um SBOM não têm comandos de atualização: o SBOM não "
+                "diz qual gerenciador de pacotes os instalou. Atualize-os para a versão-alvo "
+                "no projeto que gerou o SBOM.",
+                "",
+            ]
         detected = remediation.detected_tools(report)
         for tool in remediation.TOOLS:
             if tool not in cmds:

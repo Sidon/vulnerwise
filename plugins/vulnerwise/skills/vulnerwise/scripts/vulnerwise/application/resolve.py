@@ -2,7 +2,8 @@
 
 Each directory and ecosystem is a unit, so the subprojects of a monorepo do not
 mix (a service pinning jinja2 3.1 does not hide the root pinning 2.10), and a
-``package-lock.json`` never overrides the Python manifests next to it. Within a
+``package-lock.json`` never overrides the Python manifests next to it. An SBOM is a
+unit of its own: it describes one build, not the directory it sits in. Within a
 unit, the most concrete evidence of the installed version wins:
 
     environment (``pip freeze``) > lock file > declaration
@@ -134,17 +135,23 @@ def resolve(manifests: Sequence[ManifestResult]) -> tuple[list[Package], list[st
 
     Returns:
         The effective packages, unit by unit in sorted order (directory, then
-        ecosystem), and the warnings
+        ecosystem, then each SBOM), and the warnings
         raised while resolving (precedence conflicts, outdated locks).
     """
     units: dict[tuple[str, str], list[ManifestResult]] = defaultdict(list)
+    sboms: list[ManifestResult] = []
     for m in manifests:
-        units[(unit_of(m.source), m.ecosystem.value)].append(m)
+        if m.kind is ManifestKind.SBOM or m.ecosystem is None:
+            sboms.append(m)
+        else:
+            units[(unit_of(m.source), m.ecosystem.value)].append(m)
     warnings: list[str] = []
     packages: list[Package] = []
     for unit in sorted(units):
         results = _covered_by_workspace_lock(unit, units)
         packages.extend(_resolve_unit(results, warnings))
+    for sbom in sorted(sboms, key=lambda m: m.source):
+        packages.extend(sbom.packages)
     return packages, warnings
 
 

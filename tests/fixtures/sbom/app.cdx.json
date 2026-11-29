@@ -1,0 +1,30 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+  "version": 1,
+  "metadata": {
+    "component": {"type": "application", "name": "app", "version": "1.0.0", "bom-ref": "app"}
+  },
+  "components": [
+    {"type": "library", "bom-ref": "jinja", "name": "Jinja2", "version": "2.10", "purl": "pkg:pypi/Jinja2@2.10"},
+    {"type": "library", "bom-ref": "babel", "name": "traverse", "group": "@babel", "version": "7.22.0", "purl": "pkg:npm/%40babel/traverse@7.22.0"},
+    {"type": "library", "bom-ref": "lodash", "name": "lodash", "purl": "pkg:npm/lodash@4.17.15?repository_url=https://registry.npmjs.org", "scope": "optional"},
+    {"type": "library", "bom-ref": "time", "name": "time", "version": "0.1.43", "purl": "pkg:cargo/time@0.1.43"},
+    {"type": "library", "bom-ref": "gin", "name": "gin", "version": "v1.6.3", "purl": "pkg:golang/github.com/gin-gonic/gin@v1.6.3"},
+    {"type": "library", "bom-ref": "log4j", "name": "log4j-core", "version": "2.14.1", "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"},
+    {"type": "library", "bom-ref": "vendored", "name": "vendored-lib", "version": "0.1"},
+    {"type": "library", "bom-ref": "local", "name": "local-pkg", "purl": "pkg:npm/local-pkg@file:../local", "scope": "excluded"},
+    {
+      "type": "library", "bom-ref": "plugin", "name": "plugin", "version": "1.0", "purl": "pkg:npm/plugin@1.0.0",
+      "components": [
+        {"type": "library", "bom-ref": "jinja-again", "name": "jinja2", "version": "2.10", "purl": "pkg:pypi/jinja2@2.10"},
+        {"type": "library", "bom-ref": "pyyaml", "name": "PyYAML", "purl": "pkg:pypi/pyyaml@5.3.1"}
+      ]
+    }
+  ],
+  "dependencies": [
+    {"ref": "app", "dependsOn": ["jinja", "gin", "plugin"]},
+    {"ref": "plugin", "dependsOn": ["pyyaml", "babel"]}
+  ]
+}

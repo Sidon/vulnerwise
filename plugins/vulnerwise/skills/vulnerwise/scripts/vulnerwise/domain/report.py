@@ -76,15 +76,16 @@ class ManifestInfo:
 
     Attributes:
         source: Path relative to the project root.
-        kind: ``"declared"``, ``"lock"`` or ``"environment"``.
+        kind: ``"declared"``, ``"lock"``, ``"environment"`` or ``"sbom"``.
         packages: Number of packages read.
-        ecosystem: OSV name of the manifest's ecosystem.
+        ecosystem: OSV name of the manifest's ecosystem; None for an SBOM, which
+            can span several.
     """
 
     source: str
     kind: str
     packages: int
-    ecosystem: str = "PyPI"
+    ecosystem: str | None = "PyPI"
 
 
 @dataclass(frozen=True)
@@ -167,6 +168,9 @@ class AuditReport:
         warnings: Manifest-reading warnings, deduplicated.
         not_affected: Count of evaluations outside the affected ranges.
         code_issues: Unsafe code patterns (only with Bandit), sorted.
+        not_analysed: Dependencies that could not be audited (e.g. an SBOM
+            component of an unsupported ecosystem), named; an analysis with any
+            is not complete.
     """
 
     project: str
@@ -179,6 +183,7 @@ class AuditReport:
     warnings: tuple[str, ...]
     not_affected: int
     code_issues: tuple[CodeIssue, ...] = ()
+    not_analysed: tuple[str, ...] = ()
 
     @property
     def degraded(self) -> bool:

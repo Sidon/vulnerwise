@@ -26,11 +26,15 @@ class ManifestKind(enum.Enum):
         DECLARED: Declared requirements (``requirements.txt``, ``pyproject.toml``).
         ENVIRONMENT: An installed environment (``pip freeze`` output).
         LOCK: A resolved lock file (``uv.lock``, ``poetry.lock``, ``Pipfile.lock``).
+        SBOM: A software bill of materials (CycloneDX JSON): the components of one
+            build, possibly from several ecosystems. It is its own unit and is
+            never merged with the manifests of the directory it sits in.
     """
 
     DECLARED = "declared"
     ENVIRONMENT = "environment"
     LOCK = "lock"
+    SBOM = "sbom"
 
 
 @dataclass
@@ -43,15 +47,21 @@ class ManifestResult:
         packages: Dependencies read, each with its line when known.
         warnings: Plain-English problems that did not stop the read (invalid lines,
             ``-c`` constraint files, dynamic dependencies).
+        not_analysed: Entries the reader recognised as dependencies but cannot
+            audit, named as ``name@version (reason)``: an SBOM component without a
+            purl or with an unsupported purl type. They are reported, never
+            counted as clean.
         ecosystem: Ecosystem of the manifest's packages; precedence between
-            manifests applies only within one ecosystem.
+            manifests applies only within one ecosystem. None for an SBOM, whose
+            packages each carry their own.
     """
 
     source: str
     kind: ManifestKind
     packages: list[Package] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    ecosystem: Ecosystem = Ecosystem.PYPI
+    ecosystem: Ecosystem | None = Ecosystem.PYPI
+    not_analysed: list[str] = field(default_factory=list)
 
 
 class ManifestReader(Protocol):

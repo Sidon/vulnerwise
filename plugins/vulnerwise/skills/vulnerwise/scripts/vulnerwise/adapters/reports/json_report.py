@@ -180,6 +180,7 @@ def to_dict(report: AuditReport) -> dict[str, Any]:
             for i in report.code_issues
         ],
         "warnings": list(report.warnings),
+        "not_analysed": list(report.not_analysed),
         "limitations": list(LIMITATIONS),
     }
 

@@ -69,6 +69,15 @@ def _short_list(items: Sequence[str], limit: int = 5) -> str:
     return shown + (f" and {len(items) - limit} more" if len(items) > limit else "")
 
 
+def _not_analysed(items: Sequence[str]) -> str:
+    """Summary cell for dependencies that could not be audited, named."""
+    noun = "dependency" if len(items) == 1 else "dependencies"
+    return (
+        f"{len(items)} {noun} outside the supported ecosystems (PyPI, npm, crates.io, Go), "
+        f"so not checked for vulnerabilities: {_short_list(items, 10)}"
+    )
+
+
 def _cvss(finding: Finding) -> str:
     """CVSS cell: score, version and source; a dagger when sources disagree."""
     best = finding.risk.cvss
@@ -219,6 +228,8 @@ class MarkdownEnglishReportWriter:
                     f"{len(report.code_issues)} (severity: {counts})",
                 )
             )
+        if report.not_analysed:
+            rows.append(("Not analysed", _not_analysed(report.not_analysed)))
         rows.append(
             (
                 "Manifests",
@@ -389,6 +400,13 @@ class MarkdownEnglishReportWriter:
             )
         if no_fix:
             out.append("")
+        if remediation.sbom_targets(report):
+            out += [
+                "Components read from an SBOM have no upgrade commands: the SBOM does not "
+                "say which package manager built them. Raise them to the target version "
+                "in the project that produced the SBOM.",
+                "",
+            ]
         detected = remediation.detected_tools(report)
         for tool in remediation.TOOLS:
             if tool in commands:

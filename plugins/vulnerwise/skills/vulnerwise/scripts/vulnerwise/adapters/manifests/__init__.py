@@ -12,13 +12,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from vulnerwise.adapters.manifests.cargo import CargoLockReader, CargoTomlReader
+from vulnerwise.adapters.manifests.cyclonedx import CycloneDxReader
 from vulnerwise.adapters.manifests.gomod import GoModReader
 from vulnerwise.adapters.manifests.locks import PipfileLockReader, PoetryLockReader, UvLockReader
 from vulnerwise.adapters.manifests.npm import PackageJsonReader, PackageLockReader
 from vulnerwise.adapters.manifests.pyproject import PyprojectReader
 from vulnerwise.adapters.manifests.requirements import RequirementsReader, read_pip_freeze
 from vulnerwise.adapters.manifests.setup_files import SetupCfgReader, SetupPyReader
-from vulnerwise.ports.manifest_reader import ManifestReader
+from vulnerwise.ports.manifest_reader import ManifestKind, ManifestReader
 
 SKIP_DIRS = frozenset(
     {
@@ -57,6 +58,7 @@ def default_readers() -> list[ManifestReader]:
         CargoLockReader(),
         CargoTomlReader(),
         GoModReader(),
+        CycloneDxReader(),
     ]
 
 
@@ -72,10 +74,13 @@ def discover(
 
     Returns:
         ``(path, reader)`` pairs in a stable, sorted order. For a file, at most one
-        pair; an empty list when nothing matches.
+        pair; an empty list when nothing matches. An SBOM is read only when it is
+        `root` itself: inside a directory it would repeat what the lock files say,
+        or describe another build.
     """
     if root.is_file():
         return [(root, r) for r in readers if r.can_read(root)][:1]
+    readers = [r for r in readers if r.kind is not ManifestKind.SBOM]
     found: list[tuple[Path, ManifestReader]] = []
     base_depth = len(root.resolve().parts)
     for dirpath, dirnames, filenames in os.walk(root):

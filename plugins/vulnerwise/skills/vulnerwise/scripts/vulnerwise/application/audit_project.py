@@ -135,7 +135,9 @@ class AuditProject:
             project=project,
             generated_at=self._clock(),
             manifests=tuple(
-                ManifestInfo(m.source, m.kind.value, len(m.packages), m.ecosystem.value)
+                ManifestInfo(
+                    m.source, m.kind.value, len(m.packages), m.ecosystem and m.ecosystem.value
+                )
                 for m in manifests
             ),
             packages=tuple(packages),
@@ -145,6 +147,7 @@ class AuditProject:
             warnings=tuple(dict.fromkeys(all_warnings)),
             not_affected=not_affected,
             code_issues=tuple(sorted(code_issues, key=CodeIssue.sort_key)),
+            not_analysed=tuple(n for m in manifests for n in m.not_analysed),
         )
 
     # -- query -----------------------------------------------------------------

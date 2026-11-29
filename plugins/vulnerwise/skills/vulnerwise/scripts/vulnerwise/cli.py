@@ -27,6 +27,7 @@ from vulnerwise.adapters.infra.cache import CachedFetcher, JsonFileCache, defaul
 from vulnerwise.adapters.infra.http import OfflineTransport, Transport, UrllibTransport
 from vulnerwise.adapters.infra.usage import ImportScanner
 from vulnerwise.adapters.manifests import default_readers, discover, read_pip_freeze
+from vulnerwise.adapters.manifests.cyclonedx import CycloneDxReader
 from vulnerwise.adapters.reports.json_report import JsonReportWriter
 from vulnerwise.adapters.reports.markdown_en import MarkdownEnglishReportWriter
 from vulnerwise.adapters.reports.markdown_pt import MarkdownPortugueseReportWriter
@@ -69,13 +70,16 @@ def build_audit(args: argparse.Namespace) -> AuditProject:
     if not args.no_nvd:
         severity = NvdSeverity(transport, fetcher, api_key=os.environ.get("NVD_API_KEY"))
     root = Path(args.path).resolve()
+    # The code an SBOM was built from may not be next to it: an import scan there
+    # would report "import not found" with no evidence behind it.
+    sbom = root.is_file() and CycloneDxReader().can_read(root)
     return AuditProject(
         sources,
         rules=ALL_RULES,
         kev=KevCatalog(transport, fetcher),
         epss=None if args.no_epss else EpssPrediction(transport, fetcher),
         severity=severity,
-        usage=None if args.no_usage else ImportScanner(root),
+        usage=None if args.no_usage or sbom else ImportScanner(root),
         code=BanditAnalyzer(root) if args.bandit else None,
     )
 
@@ -88,11 +92,11 @@ def exit_code(report: AuditReport) -> int:
 
     Returns:
         1 when anything is affected; 0 only for a complete analysis with nothing
-        confirmed; otherwise 3.
+        confirmed (no dependency left not analysed); otherwise 3.
     """
     if any(f.status is Status.AFFECTED for f in report.findings):
         return EXIT_AFFECTED
-    if report.overall is RiskLevel.NONE:
+    if report.overall is RiskLevel.NONE and not report.not_analysed:
         return EXIT_OK
     return EXIT_INCOMPLETE
 
@@ -123,7 +127,8 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vulnerwise",
         description=(
-            "Audit known vulnerabilities in Python, npm, Cargo and Go project dependencies."
+            "Audit known vulnerabilities in Python, npm, Cargo and Go project dependencies, "
+            "or in a CycloneDX SBOM."
         ),
     )
     parser.add_argument("--version", action="version", version=f"vulnerwise {__version__}")
@@ -181,9 +186,11 @@ def main(argv: Sequence[str] | None = None, audit_factory: AuditFactory = build_
             return EXIT_ERROR
     if not manifests:
         print(
-            "vulnerwise: no manifest found (requirements*.txt, pyproject.toml, "
-            "poetry.lock, uv.lock, Pipfile.lock, setup.cfg, setup.py). "
-            "Provide pip freeze output with --freeze-file.",
+            "vulnerwise: no manifest found (Python: requirements*.txt, pyproject.toml, "
+            "poetry.lock, uv.lock, Pipfile.lock, setup.cfg, setup.py; npm: "
+            "package-lock.json, package.json; Cargo: Cargo.lock, Cargo.toml; Go: go.mod). "
+            "Pass a CycloneDX SBOM (bom.json, *.cdx.json) as the path, or pip freeze "
+            "output with --freeze-file.",
             file=sys.stderr,
         )
         return EXIT_ERROR

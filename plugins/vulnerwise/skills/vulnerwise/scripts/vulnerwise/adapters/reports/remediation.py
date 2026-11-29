@@ -1,6 +1,8 @@
 """Remediation plan: a target version per package and commands for each package manager.
 
-Commands cover pip, poetry and uv (PyPI), npm, cargo and go.
+Commands cover pip, poetry and uv (PyPI), npm, cargo and go. Components read from
+an SBOM get a target version but no command, since the SBOM does not say which
+package manager built them.
 
 The target is the highest of the minimum fixed versions of a package's findings, so
 one upgrade clears all of them. It is not checked against advisories that do not
@@ -12,7 +14,7 @@ confirms.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from vulnerwise.adapters.ecosystems import BY_ECOSYSTEM
 from vulnerwise.domain.ecosystem import Ecosystem
@@ -199,6 +201,7 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
         the keys that have something to upgrade; ``{}`` when nothing does. Each
         package appears once per tool.
     """
+    report = _without_sbom(report)
     out: dict[str, list[str]] = {}
     specs = _merged_specs(report, Ecosystem.PYPI)
     if specs:
@@ -213,6 +216,36 @@ def commands(report: AuditReport) -> dict[str, list[str]]:
     if go:
         out["go"] = go
     return out
+
+
+def _sbom_sources(report: AuditReport) -> set[str]:
+    """Sources of the SBOMs the report read."""
+    return {m.source for m in report.manifests if m.kind == "sbom"}
+
+
+def _without_sbom(report: AuditReport) -> AuditReport:
+    """The report without the packages, findings and unresolved ones read from an SBOM."""
+    sboms = _sbom_sources(report)
+    if not sboms:
+        return report
+    return replace(
+        report,
+        packages=tuple(p for p in report.packages if p.source not in sboms),
+        findings=tuple(f for f in report.findings if f.package.source not in sboms),
+        unresolved=tuple(u for u in report.unresolved if u.package.source not in sboms),
+    )
+
+
+def sbom_targets(report: AuditReport) -> bool:
+    """Whether any target version belongs to a component read from an SBOM.
+
+    The report then says why those components have no command.
+    """
+    sboms = _sbom_sources(report)
+    return any(
+        f.package.source in sboms and f.status is Status.AFFECTED and f.fixed_version
+        for f in report.findings
+    ) or any(u.package.source in sboms and u.suggested_floor for u in report.unresolved)
 
 
 def _python_commands(specs: list[tuple[str, str, bool]]) -> dict[str, list[str]]:
