@@ -1,0 +1,145 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/project/yarn.lock",
+        "type": "lockfile"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "@babel/traverse",
+            "version": "7.22.0",
+            "ecosystem": "npm",
+            "purl": "pkg:npm/%40babel/traverse@7.22.0"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-67hx-6x53-jw92"
+              ],
+              "aliases": [
+                "CVE-2023-45133",
+                "GHSA-67hx-6x53-jw92"
+              ],
+              "max_severity": "9.3"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "GHSA-67hx-6x53-jw92"
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "lodash",
+            "version": "4.17.15",
+            "ecosystem": "npm",
+            "purl": "pkg:npm/lodash@4.17.15"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-29mw-wpgm-hmr9"
+              ],
+              "aliases": [
+                "CVE-2020-28500",
+                "GHSA-29mw-wpgm-hmr9"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-35jh-r3h4-6jhm"
+              ],
+              "aliases": [
+                "CVE-2021-23337",
+                "GHSA-35jh-r3h4-6jhm"
+              ],
+              "max_severity": "7.2"
+            },
+            {
+              "ids": [
+                "GHSA-p6mc-m468-83gw"
+              ],
+              "aliases": [
+                "CVE-2020-8203",
+                "GHSA-p6mc-m468-83gw"
+              ],
+              "max_severity": "7.4"
+            },
+            {
+              "ids": [
+                "GHSA-r5fr-rjxr-66jc"
+              ],
+              "aliases": [
+                "CVE-2026-4800",
+                "GHSA-r5fr-rjxr-66jc"
+              ],
+              "max_severity": "8.1"
+            },
+            {
+              "ids": [
+                "GHSA-xxjr-mmjv-4gpg"
+              ],
+              "aliases": [
+                "CVE-2025-13465",
+                "GHSA-xxjr-mmjv-4gpg"
+              ],
+              "max_severity": "6.9"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "GHSA-29mw-wpgm-hmr9"
+            },
+            {
+              "id": "GHSA-35jh-r3h4-6jhm"
+            },
+            {
+              "id": "GHSA-p6mc-m468-83gw"
+            },
+            {
+              "id": "GHSA-r5fr-rjxr-66jc"
+            },
+            {
+              "id": "GHSA-xxjr-mmjv-4gpg"
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "minimist",
+            "version": "1.2.5",
+            "ecosystem": "npm",
+            "purl": "pkg:npm/minimist@1.2.5"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-xvch-5gv4-984h"
+              ],
+              "aliases": [
+                "CVE-2021-44906",
+                "GHSA-xvch-5gv4-984h"
+              ],
+              "max_severity": "9.8"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "GHSA-xvch-5gv4-984h"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "experimental_config": {
+    "licenses": {
+      "summary": false,
+      "allowlist": null
+    }
+  }
+}

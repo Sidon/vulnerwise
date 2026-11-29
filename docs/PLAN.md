@@ -350,11 +350,14 @@ v0.3 reads more lock files through osv-scanner, when the user already has it, an
 | E7 | Fixtures | Real JSON outputs recorded from an osv-scanner the user installs (Go here is 1.22, below the 1.26.2 a source build needs, and downloaded binaries are not run unverified). Tests use a fake runner, as for pip-audit |
 | E8 | Import heuristics | Regular expressions, not parsers, labelled "heuristic" in the report; never change the risk level. JavaScript and TypeScript: `import ... from`, `import()`, `require()`, `export ... from`; the package is the first path segment, or `@scope/name`; relative paths and `node:` built-ins skipped. Go: `import` lines and blocks in `.go` files; an import matches the module whose path is its longest prefix; `vendor/` skipped. Rust stays "not checked" |
 
-### Stage 18: record osv-scanner output
+### Stage 18: record osv-scanner output ✅
 
-- The user installs osv-scanner 2.x (Homebrew, a distribution package, or a release binary verified with its SLSA provenance).
-- Record `--format json --all-packages --no-resolve` output for a `yarn.lock`, a `pnpm-lock.yaml`, a `pdm.lock` and a `Gemfile.lock`, plus `--version` output and one failure. Fixture licences in `tests/fixtures/README.md`.
-- Settle E6 from the real output (is there a line, a direct flag, a purl).
+- The user installed osv-scanner 2.7.1 with `go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest`. A first install without `/v2` gave 1.9.2, the 1.x line: the version check of E4 is needed.
+- Recorded in `tests/fixtures/osv_scanner/` (see its README): `yarn.lock`, `pnpm-lock.yaml`, `pdm.lock` and `Gemfile.lock`, the `--version` output of 2.7.1 and 1.9.2. `pylock.toml` and `bun.lock` were checked by hand too.
+- E6 settled: each package has `name`, `version`, `ecosystem` and `purl`, and no line and no direct flag, so evidence is the file and every package counts as direct, with a warning.
+- Exit codes seen: 0 no advisory, 1 advisories, 128 no package, 127 on errors with an empty stdout. 0 and 1 are both a successful read.
+- `--offline` without a local database prints the packages but exits 127, and `--x-no-default-plugins --x-plugins lockfile` still matches advisories: osv-scanner always queries osv.dev, as E1 says.
+- Found on the way: the binary lands in `~/go/bin`, which was on the user's login `PATH` but not on the agent's. Stage 19 also looks in the usual install directories (`~/go/bin`, `$GOBIN`, Homebrew) when `PATH` has none, and the warning says where it looked.
 
 ### Stage 19: the osv-scanner reader
 

@@ -1,0 +1,147 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/project/pdm.lock",
+        "type": "lockfile"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "jinja2",
+            "version": "2.10",
+            "ecosystem": "PyPI",
+            "purl": "pkg:pypi/jinja2@2.10"
+          },
+          "groups": [
+            {
+              "ids": [
+                "PYSEC-2019-217",
+                "GHSA-462w-v97r-4m45"
+              ],
+              "aliases": [
+                "CVE-2019-10906",
+                "GHSA-462w-v97r-4m45",
+                "PYSEC-2019-217"
+              ],
+              "max_severity": "8.6"
+            },
+            {
+              "ids": [
+                "PYSEC-2021-66",
+                "GHSA-g3rq-g295-4j3m"
+              ],
+              "aliases": [
+                "CVE-2020-28493",
+                "GHSA-g3rq-g295-4j3m",
+                "PYSEC-2021-66",
+                "SNYK-PYTHON-JINJA2-1012994"
+              ],
+              "max_severity": "6.9"
+            },
+            {
+              "ids": [
+                "PYSEC-2026-1471",
+                "GHSA-cpwx-vrp4-4pq7"
+              ],
+              "aliases": [
+                "CVE-2025-27516",
+                "GHSA-cpwx-vrp4-4pq7",
+                "PYSEC-2026-1471"
+              ],
+              "max_severity": "5.4"
+            },
+            {
+              "ids": [
+                "PYSEC-2026-1473",
+                "GHSA-h5c8-rqwp-cp95"
+              ],
+              "aliases": [
+                "CVE-2024-22195",
+                "GHSA-h5c8-rqwp-cp95",
+                "PYSEC-2026-1473"
+              ],
+              "max_severity": "5.4"
+            },
+            {
+              "ids": [
+                "PYSEC-2026-1474",
+                "GHSA-h75v-3vvj-5mfj"
+              ],
+              "aliases": [
+                "CVE-2024-34064",
+                "GHSA-h75v-3vvj-5mfj",
+                "PYSEC-2026-1474"
+              ],
+              "max_severity": "5.4"
+            },
+            {
+              "ids": [
+                "PYSEC-2026-1475",
+                "GHSA-q2x7-8rv6-6q7h"
+              ],
+              "aliases": [
+                "CVE-2024-56326",
+                "GHSA-q2x7-8rv6-6q7h",
+                "PYSEC-2026-1475"
+              ],
+              "max_severity": "7.8"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "PYSEC-2019-217"
+            },
+            {
+              "id": "PYSEC-2021-66"
+            },
+            {
+              "id": "PYSEC-2026-1471"
+            },
+            {
+              "id": "PYSEC-2026-1473"
+            },
+            {
+              "id": "PYSEC-2026-1474"
+            },
+            {
+              "id": "PYSEC-2026-1475"
+            },
+            {
+              "id": "GHSA-462w-v97r-4m45"
+            },
+            {
+              "id": "GHSA-cpwx-vrp4-4pq7"
+            },
+            {
+              "id": "GHSA-g3rq-g295-4j3m"
+            },
+            {
+              "id": "GHSA-h5c8-rqwp-cp95"
+            },
+            {
+              "id": "GHSA-h75v-3vvj-5mfj"
+            },
+            {
+              "id": "GHSA-q2x7-8rv6-6q7h"
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "markupsafe",
+            "version": "1.1.1",
+            "ecosystem": "PyPI",
+            "purl": "pkg:pypi/markupsafe@1.1.1"
+          }
+        }
+      ]
+    }
+  ],
+  "experimental_config": {
+    "licenses": {
+      "summary": false,
+      "allowlist": null
+    }
+  }
+}

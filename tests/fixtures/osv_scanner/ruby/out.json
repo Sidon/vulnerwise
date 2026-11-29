@@ -1,0 +1,1103 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/project/Gemfile.lock",
+        "type": "lockfile"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "mini_portile2",
+            "version": "2.4.0",
+            "ecosystem": "RubyGems",
+            "purl": "pkg:gem/mini_portile2@2.4.0"
+          }
+        },
+        {
+          "package": {
+            "name": "nokogiri",
+            "version": "1.10.0",
+            "ecosystem": "RubyGems",
+            "purl": "pkg:gem/nokogiri@1.10.0"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-242x-7cm6-4w8j"
+              ],
+              "aliases": [
+                "CVE-2019-18197",
+                "GHSA-242x-7cm6-4w8j"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-286v-pcf5-25rc"
+              ],
+              "aliases": [
+                "CVE-2021-3537",
+                "GHSA-286v-pcf5-25rc"
+              ],
+              "max_severity": "5.9"
+            },
+            {
+              "ids": [
+                "GHSA-2qc6-mcvw-92cw"
+              ],
+              "aliases": [
+                "GHSA-2qc6-mcvw-92cw"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-2rr5-8q37-2w7h"
+              ],
+              "aliases": [
+                "CVE-2021-41098",
+                "GHSA-2rr5-8q37-2w7h"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-353f-x4gh-cqq8"
+              ],
+              "aliases": [
+                "GHSA-353f-x4gh-cqq8"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-3w22-6jfg-527w"
+              ],
+              "aliases": [
+                "CVE-2026-126064",
+                "GHSA-3w22-6jfg-527w"
+              ],
+              "max_severity": "2.0"
+            },
+            {
+              "ids": [
+                "GHSA-4hm9-844j-jmxp"
+              ],
+              "aliases": [
+                "CVE-2019-13117",
+                "GHSA-4hm9-844j-jmxp"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-59gp-qqm7-cw4j"
+              ],
+              "aliases": [
+                "CVE-2021-30560",
+                "GHSA-59gp-qqm7-cw4j"
+              ],
+              "max_severity": "8.8"
+            },
+            {
+              "ids": [
+                "GHSA-5prr-v3j2-97mh"
+              ],
+              "aliases": [
+                "CVE-2026-57235",
+                "GHSA-5prr-v3j2-97mh"
+              ],
+              "max_severity": "6.3"
+            },
+            {
+              "ids": [
+                "GHSA-5v8h-3h3q-446p"
+              ],
+              "aliases": [
+                "CVE-2026-57236",
+                "GHSA-5v8h-3h3q-446p"
+              ],
+              "max_severity": "1.7"
+            },
+            {
+              "ids": [
+                "GHSA-5w6v-399v-w3cc"
+              ],
+              "aliases": [
+                "GHSA-5w6v-399v-w3cc"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-7553-jr98-vx47"
+              ],
+              "aliases": [
+                "CVE-2020-7595",
+                "GHSA-7553-jr98-vx47"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-7rrm-v45f-jp64"
+              ],
+              "aliases": [
+                "GHSA-7rrm-v45f-jp64"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-8678-w3jw-xfc2"
+              ],
+              "aliases": [
+                "CVE-2026-57234",
+                "GHSA-8678-w3jw-xfc2"
+              ],
+              "max_severity": "2.6"
+            },
+            {
+              "ids": [
+                "GHSA-9cv2-cfxc-v4v2"
+              ],
+              "aliases": [
+                "CVE-2026-57434",
+                "GHSA-9cv2-cfxc-v4v2"
+              ],
+              "max_severity": "1.7"
+            },
+            {
+              "ids": [
+                "GHSA-c4rq-3m3g-8wgx"
+              ],
+              "aliases": [
+                "CVE-2026-79770",
+                "GHSA-c4rq-3m3g-8wgx"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-cf46-6xxh-pc75"
+              ],
+              "aliases": [
+                "CVE-2019-13118",
+                "GHSA-cf46-6xxh-pc75"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-cgx6-hpwq-fhv5"
+              ],
+              "aliases": [
+                "GHSA-cgx6-hpwq-fhv5"
+              ],
+              "max_severity": "8.6"
+            },
+            {
+              "ids": [
+                "GHSA-cr5j-953j-xw5p"
+              ],
+              "aliases": [
+                "CVE-2019-5477",
+                "GHSA-cr5j-953j-xw5p"
+              ],
+              "max_severity": "9.8"
+            },
+            {
+              "ids": [
+                "GHSA-crjr-9rc5-ghw8"
+              ],
+              "aliases": [
+                "CVE-2022-24836",
+                "GHSA-crjr-9rc5-ghw8"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-fq42-c5rg-92c2"
+              ],
+              "aliases": [
+                "GHSA-fq42-c5rg-92c2"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-gx8x-g87m-h5q6"
+              ],
+              "aliases": [
+                "GHSA-gx8x-g87m-h5q6"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-jc36-42cf-vqwj"
+              ],
+              "aliases": [
+                "CVE-2018-25032",
+                "GHSA-jc36-42cf-vqwj",
+                "PSF-2022-3"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-jw9f-hh49-cvp9"
+              ],
+              "aliases": [
+                "CVE-2021-3517",
+                "GHSA-jw9f-hh49-cvp9"
+              ],
+              "max_severity": "8.6"
+            },
+            {
+              "ids": [
+                "GHSA-mrxw-mxhj-p664"
+              ],
+              "aliases": [
+                "GHSA-mrxw-mxhj-p664"
+              ],
+              "max_severity": "7.8"
+            },
+            {
+              "ids": [
+                "GHSA-p67v-3w7g-wjg7"
+              ],
+              "aliases": [
+                "CVE-2026-57437",
+                "GHSA-p67v-3w7g-wjg7"
+              ],
+              "max_severity": "1.7"
+            },
+            {
+              "ids": [
+                "GHSA-phwj-rprq-35pp"
+              ],
+              "aliases": [
+                "CVE-2026-57435",
+                "GHSA-phwj-rprq-35pp"
+              ],
+              "max_severity": "1.7"
+            },
+            {
+              "ids": [
+                "GHSA-pxvg-2qj5-37jq"
+              ],
+              "aliases": [
+                "GHSA-pxvg-2qj5-37jq"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-qxcg-xjjg-66mj"
+              ],
+              "aliases": [
+                "CVE-2019-11068",
+                "GHSA-qxcg-xjjg-66mj"
+              ],
+              "max_severity": "9.8"
+            },
+            {
+              "ids": [
+                "GHSA-r95h-9x8f-r3f7"
+              ],
+              "aliases": [
+                "GHSA-r95h-9x8f-r3f7"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-v2fc-qm4h-8hqv"
+              ],
+              "aliases": [
+                "CVE-2026-79771",
+                "GHSA-v2fc-qm4h-8hqv"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-v4f8-2847-rwm7"
+              ],
+              "aliases": [
+                "CVE-2021-3518",
+                "GHSA-v4f8-2847-rwm7"
+              ],
+              "max_severity": "8.8"
+            },
+            {
+              "ids": [
+                "GHSA-v6gp-9mmm-c6p5"
+              ],
+              "aliases": [
+                "GHSA-v6gp-9mmm-c6p5"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-v995-44v6-5fqm"
+              ],
+              "aliases": [
+                "CVE-2026-126062",
+                "GHSA-v995-44v6-5fqm"
+              ],
+              "max_severity": "3.7"
+            },
+            {
+              "ids": [
+                "GHSA-vmfx-gcfq-wvm2"
+              ],
+              "aliases": [
+                "CVE-2019-5815",
+                "GHSA-vmfx-gcfq-wvm2"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-vr8q-g5c7-m54m"
+              ],
+              "aliases": [
+                "CVE-2020-26247",
+                "GHSA-vr8q-g5c7-m54m"
+              ],
+              "max_severity": "4.3"
+            },
+            {
+              "ids": [
+                "GHSA-vvfq-8hwr-qm4m"
+              ],
+              "aliases": [
+                "GHSA-vvfq-8hwr-qm4m"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-wfpw-mmfh-qq69"
+              ],
+              "aliases": [
+                "CVE-2026-57438",
+                "GHSA-wfpw-mmfh-qq69"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-wjv4-x9w8-wm3h"
+              ],
+              "aliases": [
+                "CVE-2026-57436",
+                "GHSA-wjv4-x9w8-wm3h"
+              ],
+              "max_severity": "1.7"
+            },
+            {
+              "ids": [
+                "GHSA-wx95-c6cv-8532"
+              ],
+              "aliases": [
+                "CVE-2026-79772",
+                "GHSA-wx95-c6cv-8532"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-xc9x-jj77-9p9j"
+              ],
+              "aliases": [
+                "GHSA-xc9x-jj77-9p9j"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-xh29-r2w5-wx8m"
+              ],
+              "aliases": [
+                "CVE-2022-29181",
+                "GHSA-xh29-r2w5-wx8m"
+              ],
+              "max_severity": "8.2"
+            },
+            {
+              "ids": [
+                "GHSA-xxx9-3xcr-gjj3"
+              ],
+              "aliases": [
+                "GHSA-xxx9-3xcr-gjj3"
+              ],
+              "max_severity": "6.5"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "GHSA-242x-7cm6-4w8j"
+            },
+            {
+              "id": "GHSA-286v-pcf5-25rc"
+            },
+            {
+              "id": "GHSA-2qc6-mcvw-92cw"
+            },
+            {
+              "id": "GHSA-2rr5-8q37-2w7h"
+            },
+            {
+              "id": "GHSA-353f-x4gh-cqq8"
+            },
+            {
+              "id": "GHSA-3w22-6jfg-527w"
+            },
+            {
+              "id": "GHSA-4hm9-844j-jmxp"
+            },
+            {
+              "id": "GHSA-59gp-qqm7-cw4j"
+            },
+            {
+              "id": "GHSA-5prr-v3j2-97mh"
+            },
+            {
+              "id": "GHSA-5v8h-3h3q-446p"
+            },
+            {
+              "id": "GHSA-5w6v-399v-w3cc"
+            },
+            {
+              "id": "GHSA-7553-jr98-vx47"
+            },
+            {
+              "id": "GHSA-7rrm-v45f-jp64"
+            },
+            {
+              "id": "GHSA-8678-w3jw-xfc2"
+            },
+            {
+              "id": "GHSA-9cv2-cfxc-v4v2"
+            },
+            {
+              "id": "GHSA-c4rq-3m3g-8wgx"
+            },
+            {
+              "id": "GHSA-cf46-6xxh-pc75"
+            },
+            {
+              "id": "GHSA-cgx6-hpwq-fhv5"
+            },
+            {
+              "id": "GHSA-cr5j-953j-xw5p"
+            },
+            {
+              "id": "GHSA-crjr-9rc5-ghw8"
+            },
+            {
+              "id": "GHSA-fq42-c5rg-92c2"
+            },
+            {
+              "id": "GHSA-gx8x-g87m-h5q6"
+            },
+            {
+              "id": "GHSA-jc36-42cf-vqwj"
+            },
+            {
+              "id": "GHSA-jw9f-hh49-cvp9"
+            },
+            {
+              "id": "GHSA-mrxw-mxhj-p664"
+            },
+            {
+              "id": "GHSA-p67v-3w7g-wjg7"
+            },
+            {
+              "id": "GHSA-phwj-rprq-35pp"
+            },
+            {
+              "id": "GHSA-pxvg-2qj5-37jq"
+            },
+            {
+              "id": "GHSA-qxcg-xjjg-66mj"
+            },
+            {
+              "id": "GHSA-r95h-9x8f-r3f7"
+            },
+            {
+              "id": "GHSA-v2fc-qm4h-8hqv"
+            },
+            {
+              "id": "GHSA-v4f8-2847-rwm7"
+            },
+            {
+              "id": "GHSA-v6gp-9mmm-c6p5"
+            },
+            {
+              "id": "GHSA-v995-44v6-5fqm"
+            },
+            {
+              "id": "GHSA-vmfx-gcfq-wvm2"
+            },
+            {
+              "id": "GHSA-vr8q-g5c7-m54m"
+            },
+            {
+              "id": "GHSA-vvfq-8hwr-qm4m"
+            },
+            {
+              "id": "GHSA-wfpw-mmfh-qq69"
+            },
+            {
+              "id": "GHSA-wjv4-x9w8-wm3h"
+            },
+            {
+              "id": "GHSA-wx95-c6cv-8532"
+            },
+            {
+              "id": "GHSA-xc9x-jj77-9p9j"
+            },
+            {
+              "id": "GHSA-xh29-r2w5-wx8m"
+            },
+            {
+              "id": "GHSA-xxx9-3xcr-gjj3"
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "rack",
+            "version": "2.0.0",
+            "ecosystem": "RubyGems",
+            "purl": "pkg:gem/rack@2.0.0"
+          },
+          "groups": [
+            {
+              "ids": [
+                "GHSA-22f2-v57c-j9cx"
+              ],
+              "aliases": [
+                "CVE-2024-25126",
+                "GHSA-22f2-v57c-j9cx"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-3h57-hmj3-gj3p"
+              ],
+              "aliases": [
+                "CVE-2023-27530",
+                "GHSA-3h57-hmj3-gj3p"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-54rr-7fvw-6x8f"
+              ],
+              "aliases": [
+                "CVE-2024-26146",
+                "GHSA-54rr-7fvw-6x8f"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-5f9h-9pjv-v6j7"
+              ],
+              "aliases": [
+                "CVE-2020-8161",
+                "GHSA-5f9h-9pjv-v6j7"
+              ],
+              "max_severity": "8.6"
+            },
+            {
+              "ids": [
+                "GHSA-5r2p-j47h-mhpg"
+              ],
+              "aliases": [
+                "CVE-2018-16471",
+                "GHSA-5r2p-j47h-mhpg"
+              ],
+              "max_severity": "6.1"
+            },
+            {
+              "ids": [
+                "GHSA-5v64-555j-wjxm"
+              ],
+              "aliases": [
+                "CVE-2026-125111",
+                "GHSA-5v64-555j-wjxm"
+              ],
+              "max_severity": "8.7"
+            },
+            {
+              "ids": [
+                "GHSA-625h-95r8-8xpm"
+              ],
+              "aliases": [
+                "CVE-2025-59830",
+                "GHSA-625h-95r8-8xpm"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-65f5-mfpf-vfhj"
+              ],
+              "aliases": [
+                "CVE-2022-44570",
+                "GHSA-65f5-mfpf-vfhj"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-6xw4-3v39-52mm"
+              ],
+              "aliases": [
+                "CVE-2025-61919",
+                "GHSA-6xw4-3v39-52mm"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-7g2v-jj9q-g3rg"
+              ],
+              "aliases": [
+                "CVE-2025-25184",
+                "GHSA-7g2v-jj9q-g3rg"
+              ],
+              "max_severity": "6.5"
+            },
+            {
+              "ids": [
+                "GHSA-7mqq-6cf9-v2qp"
+              ],
+              "aliases": [
+                "CVE-2026-34763",
+                "GHSA-7mqq-6cf9-v2qp"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-7wqh-767x-r66v"
+              ],
+              "aliases": [
+                "CVE-2025-27610",
+                "GHSA-7wqh-767x-r66v"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-8cgq-6mh2-7j6v"
+              ],
+              "aliases": [
+                "CVE-2025-27111",
+                "GHSA-8cgq-6mh2-7j6v"
+              ],
+              "max_severity": "6.9"
+            },
+            {
+              "ids": [
+                "GHSA-8vqr-qjwx-82mw"
+              ],
+              "aliases": [
+                "CVE-2026-34829",
+                "GHSA-8vqr-qjwx-82mw"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-93pm-5p5f-3ghx"
+              ],
+              "aliases": [
+                "CVE-2022-44571",
+                "GHSA-93pm-5p5f-3ghx"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-c6qg-cjj8-47qp"
+              ],
+              "aliases": [
+                "CVE-2023-27539",
+                "GHSA-c6qg-cjj8-47qp"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-gjh7-p2fx-99vx"
+              ],
+              "aliases": [
+                "CVE-2025-46727",
+                "GHSA-gjh7-p2fx-99vx"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-h2jq-g4cq-5ppq"
+              ],
+              "aliases": [
+                "CVE-2026-34785",
+                "GHSA-h2jq-g4cq-5ppq"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-hrqr-hxpp-chr3"
+              ],
+              "aliases": [
+                "CVE-2019-16782",
+                "GHSA-hrqr-hxpp-chr3"
+              ],
+              "max_severity": "6.3"
+            },
+            {
+              "ids": [
+                "GHSA-hxqx-xwvh-44m2"
+              ],
+              "aliases": [
+                "CVE-2022-30122",
+                "GHSA-hxqx-xwvh-44m2"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-j6w9-fv6q-3q52"
+              ],
+              "aliases": [
+                "CVE-2020-8184",
+                "GHSA-j6w9-fv6q-3q52"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-mxw3-3hh2-x2mh"
+              ],
+              "aliases": [
+                "CVE-2026-22860",
+                "GHSA-mxw3-3hh2-x2mh"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-p543-xpfm-54cp"
+              ],
+              "aliases": [
+                "CVE-2025-61770",
+                "GHSA-p543-xpfm-54cp"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-p8x9-v4hv-2w4g"
+              ],
+              "aliases": [
+                "CVE-2026-125108",
+                "GHSA-p8x9-v4hv-2w4g"
+              ],
+              "max_severity": "3.7"
+            },
+            {
+              "ids": [
+                "GHSA-q2ww-5357-x388"
+              ],
+              "aliases": [
+                "CVE-2026-34831",
+                "GHSA-q2ww-5357-x388"
+              ],
+              "max_severity": "4.8"
+            },
+            {
+              "ids": [
+                "GHSA-q4qf-9j86-f5mh"
+              ],
+              "aliases": [
+                "CVE-2026-34786",
+                "GHSA-q4qf-9j86-f5mh"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-qv7j-4883-hwh7"
+              ],
+              "aliases": [
+                "CVE-2026-34830",
+                "GHSA-qv7j-4883-hwh7"
+              ],
+              "max_severity": "5.9"
+            },
+            {
+              "ids": [
+                "GHSA-r657-rxjc-j557"
+              ],
+              "aliases": [
+                "CVE-2025-61780",
+                "GHSA-r657-rxjc-j557"
+              ],
+              "max_severity": "5.8"
+            },
+            {
+              "ids": [
+                "GHSA-rqv2-275x-2jq5"
+              ],
+              "aliases": [
+                "CVE-2022-44572",
+                "GHSA-rqv2-275x-2jq5"
+              ],
+              "max_severity": ""
+            },
+            {
+              "ids": [
+                "GHSA-v569-hp3g-36wr"
+              ],
+              "aliases": [
+                "CVE-2026-34230",
+                "GHSA-v569-hp3g-36wr"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-vgpv-f759-9wx3"
+              ],
+              "aliases": [
+                "CVE-2026-26961",
+                "GHSA-vgpv-f759-9wx3"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-vpfw-47h7-xj4g"
+              ],
+              "aliases": [
+                "CVE-2025-32441",
+                "GHSA-vpfw-47h7-xj4g"
+              ],
+              "max_severity": "4.2"
+            },
+            {
+              "ids": [
+                "GHSA-w9pc-fmgc-vxvw"
+              ],
+              "aliases": [
+                "CVE-2025-61771",
+                "GHSA-w9pc-fmgc-vxvw"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-whrj-4476-wvmp"
+              ],
+              "aliases": [
+                "CVE-2026-25500",
+                "GHSA-whrj-4476-wvmp"
+              ],
+              "max_severity": "5.4"
+            },
+            {
+              "ids": [
+                "GHSA-wpv5-97wm-hp9c"
+              ],
+              "aliases": [
+                "CVE-2025-61772",
+                "GHSA-wpv5-97wm-hp9c"
+              ],
+              "max_severity": "7.5"
+            },
+            {
+              "ids": [
+                "GHSA-wq4h-7r42-5hrr"
+              ],
+              "aliases": [
+                "CVE-2022-30123",
+                "GHSA-wq4h-7r42-5hrr"
+              ],
+              "max_severity": "10.0"
+            },
+            {
+              "ids": [
+                "GHSA-wvg4-6p58-3gh3"
+              ],
+              "aliases": [
+                "CVE-2026-125110",
+                "GHSA-wvg4-6p58-3gh3"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-x8cg-fq8g-mxfx"
+              ],
+              "aliases": [
+                "CVE-2026-34826",
+                "GHSA-x8cg-fq8g-mxfx"
+              ],
+              "max_severity": "5.3"
+            },
+            {
+              "ids": [
+                "GHSA-xj5v-6v4g-jfw6"
+              ],
+              "aliases": [
+                "CVE-2024-26141",
+                "GHSA-xj5v-6v4g-jfw6"
+              ],
+              "max_severity": ""
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "GHSA-22f2-v57c-j9cx"
+            },
+            {
+              "id": "GHSA-3h57-hmj3-gj3p"
+            },
+            {
+              "id": "GHSA-54rr-7fvw-6x8f"
+            },
+            {
+              "id": "GHSA-5f9h-9pjv-v6j7"
+            },
+            {
+              "id": "GHSA-5r2p-j47h-mhpg"
+            },
+            {
+              "id": "GHSA-5v64-555j-wjxm"
+            },
+            {
+              "id": "GHSA-625h-95r8-8xpm"
+            },
+            {
+              "id": "GHSA-65f5-mfpf-vfhj"
+            },
+            {
+              "id": "GHSA-6xw4-3v39-52mm"
+            },
+            {
+              "id": "GHSA-7g2v-jj9q-g3rg"
+            },
+            {
+              "id": "GHSA-7mqq-6cf9-v2qp"
+            },
+            {
+              "id": "GHSA-7wqh-767x-r66v"
+            },
+            {
+              "id": "GHSA-8cgq-6mh2-7j6v"
+            },
+            {
+              "id": "GHSA-8vqr-qjwx-82mw"
+            },
+            {
+              "id": "GHSA-93pm-5p5f-3ghx"
+            },
+            {
+              "id": "GHSA-c6qg-cjj8-47qp"
+            },
+            {
+              "id": "GHSA-gjh7-p2fx-99vx"
+            },
+            {
+              "id": "GHSA-h2jq-g4cq-5ppq"
+            },
+            {
+              "id": "GHSA-hrqr-hxpp-chr3"
+            },
+            {
+              "id": "GHSA-hxqx-xwvh-44m2"
+            },
+            {
+              "id": "GHSA-j6w9-fv6q-3q52"
+            },
+            {
+              "id": "GHSA-mxw3-3hh2-x2mh"
+            },
+            {
+              "id": "GHSA-p543-xpfm-54cp"
+            },
+            {
+              "id": "GHSA-p8x9-v4hv-2w4g"
+            },
+            {
+              "id": "GHSA-q2ww-5357-x388"
+            },
+            {
+              "id": "GHSA-q4qf-9j86-f5mh"
+            },
+            {
+              "id": "GHSA-qv7j-4883-hwh7"
+            },
+            {
+              "id": "GHSA-r657-rxjc-j557"
+            },
+            {
+              "id": "GHSA-rqv2-275x-2jq5"
+            },
+            {
+              "id": "GHSA-v569-hp3g-36wr"
+            },
+            {
+              "id": "GHSA-vgpv-f759-9wx3"
+            },
+            {
+              "id": "GHSA-vpfw-47h7-xj4g"
+            },
+            {
+              "id": "GHSA-w9pc-fmgc-vxvw"
+            },
+            {
+              "id": "GHSA-whrj-4476-wvmp"
+            },
+            {
+              "id": "GHSA-wpv5-97wm-hp9c"
+            },
+            {
+              "id": "GHSA-wq4h-7r42-5hrr"
+            },
+            {
+              "id": "GHSA-wvg4-6p58-3gh3"
+            },
+            {
+              "id": "GHSA-x8cg-fq8g-mxfx"
+            },
+            {
+              "id": "GHSA-xj5v-6v4g-jfw6"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "experimental_config": {
+    "licenses": {
+      "summary": false,
+      "allowlist": null
+    }
+  }
+}

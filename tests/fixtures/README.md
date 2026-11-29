@@ -23,3 +23,21 @@ When you add a source, record one real response here and add a row to this table
 ## Manifests (`manifests/`)
 
 Hand-written manifests that exercise each reader. They are part of this repository and under its MIT licence.
+
+## osv-scanner output (`osv_scanner/`)
+
+Real output of [osv-scanner](https://github.com/google/osv-scanner) 2.7.1 (Apache-2.0), recorded on 2026-11-29 with `osv-scanner scan source --format json --all-packages --no-resolve --lockfile <file>`. Each directory holds a hand-written lock file (MIT, like the manifests above) and the `out.json` it produced, trimmed for the tests: the absolute path of `results[].source.path` is replaced by `/project/`, and each vulnerability is reduced to its `id`. The remaining `groups` (IDs, aliases, a severity score) come from the advisory databases named in the OSV.dev rows above, under the same terms. `version-*.txt` hold `osv-scanner --version` output; the 1.9.2 one was copied by hand from a 1.x install.
+
+| Directory | Lock file | Ecosystem | Exit code |
+|---|---|---|---|
+| `yarn/` | `yarn.lock` (v1) | npm | 1 |
+| `pnpm/` | `pnpm-lock.yaml` (v9) | npm | 1 |
+| `pdm/` | `pdm.lock` | PyPI | 1 |
+| `ruby/` | `Gemfile.lock` | RubyGems | 1 |
+
+What the recording showed, used by the reader:
+
+- Each package has `name`, `version`, `ecosystem` and `purl`, and no line or direct/transitive flag.
+- Without `--all-packages`, packages with no advisory are left out.
+- Exit 1 when advisories are found, 0 when none; 128 with no package (empty lock file); 127 on errors (missing file, invalid YAML), with an empty stdout.
+- `--offline` without a local database also exits 127, even though it prints the package list; it is not used.

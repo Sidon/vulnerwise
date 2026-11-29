@@ -1,0 +1,30 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      axios:
+        specifier: 0.21.0
+        version: 0.21.0
+
+packages:
+
+  axios@0.21.0:
+    resolution: {integrity: sha512-AAAA}
+
+  follow-redirects@1.13.0:
+    resolution: {integrity: sha512-AAAA}
+    engines: {node: '>=4.0'}
+
+snapshots:
+
+  axios@0.21.0:
+    dependencies:
+      follow-redirects: 1.13.0
+
+  follow-redirects@1.13.0: {}
