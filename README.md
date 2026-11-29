@@ -12,7 +12,7 @@ It answers with evidence. Every ID, CVSS score, fixed version, exploitation flag
 
 vulnerwise does not try to cover every lockfile format; [osv-scanner](https://github.com/google/osv-scanner) already does that. It is the layer that turns vulnerability data into an answer an agent can give without overstating it. See [docs/PROPOSAL.md](docs/PROPOSAL.md) for the goals and design.
 
-Status: v0.1.0 released for Python; npm, Cargo, Go and CycloneDX SBOM support is on `main` for the next release. See the [roadmap](docs/PROPOSAL.md#roadmap).
+Status: v0.2.0 released: Python, npm, Cargo and Go projects, and CycloneDX SBOMs. See the [roadmap](docs/PROPOSAL.md#roadmap).
 
 ## Install
 
@@ -99,9 +99,9 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | `--offline` | Never touch the network; use the cache only |
 | `--no-nvd` | Do not query NVD for missing CVSS scores |
 | `--no-epss` | Do not query FIRST EPSS |
-| `--no-pip-audit` | Do not run pip-audit even if it is installed |
-| `--no-usage` | Do not scan the code for imports |
-| `--bandit` | Run Bandit on the code, if it is installed |
+| `--no-pip-audit` | Do not run pip-audit even if it is installed (it only checks PyPI packages) |
+| `--no-usage` | Do not scan the code for imports (Python packages only) |
+| `--bandit` | Run Bandit on the Python code, if it is installed |
 | `--cache-dir DIR` | Cache directory (default: `~/.cache/vulnerwise`) |
 
 ### Exit codes

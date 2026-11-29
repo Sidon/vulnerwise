@@ -151,9 +151,17 @@ def _parser() -> argparse.ArgumentParser:
     )
     audit.add_argument("--no-nvd", action="store_true", help="do not query NVD")
     audit.add_argument("--no-epss", action="store_true", help="do not query FIRST EPSS")
-    audit.add_argument("--no-pip-audit", action="store_true", help="do not run pip-audit")
-    audit.add_argument("--no-usage", action="store_true", help="do not search for package imports")
-    audit.add_argument("--bandit", action="store_true", help="run Bandit on the code if installed")
+    audit.add_argument(
+        "--no-pip-audit", action="store_true", help="do not run pip-audit (PyPI only)"
+    )
+    audit.add_argument(
+        "--no-usage",
+        action="store_true",
+        help="do not search the code for imports of Python packages",
+    )
+    audit.add_argument(
+        "--bandit", action="store_true", help="run Bandit on the Python code if installed"
+    )
     audit.add_argument("--cache-dir", help="cache directory (default: ~/.cache/vulnerwise)")
     return parser
 

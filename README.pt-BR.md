@@ -12,7 +12,7 @@ A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida, indicaçã
 
 O vulnerwise não tenta cobrir todos os formatos de lockfile; o [osv-scanner](https://github.com/google/osv-scanner) já faz isso. Ele é a camada que transforma dados de vulnerabilidade numa resposta que um agente pode dar sem exagerar. Objetivos e design em [docs/PROPOSAL.md](docs/PROPOSAL.md) (em inglês).
 
-Estado: v0.1.0 publicada para Python; o suporte a npm, Cargo, Go e SBOMs CycloneDX está no `main` para a próxima versão. Veja o [roadmap](docs/PROPOSAL.md#roadmap).
+Estado: v0.2.0 publicada: projetos Python, npm, Cargo e Go, e SBOMs CycloneDX. Veja o [roadmap](docs/PROPOSAL.md#roadmap).
 
 ## Instalação
 
@@ -101,9 +101,9 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | `--offline` | Não acessa a rede; usa só o cache |
 | `--no-nvd` | Não consulta o NVD para notas CVSS ausentes |
 | `--no-epss` | Não consulta o FIRST EPSS |
-| `--no-pip-audit` | Não roda o pip-audit, mesmo se estiver instalado |
-| `--no-usage` | Não procura imports no código |
-| `--bandit` | Roda o Bandit no código, se estiver instalado |
+| `--no-pip-audit` | Não roda o pip-audit, mesmo se estiver instalado (ele só verifica pacotes PyPI) |
+| `--no-usage` | Não procura imports no código (só pacotes Python) |
+| `--bandit` | Roda o Bandit no código Python, se estiver instalado |
 | `--cache-dir DIR` | Diretório do cache (padrão: `~/.cache/vulnerwise`) |
 
 ### Códigos de saída

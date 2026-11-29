@@ -1,6 +1,6 @@
 [project]
 name = "vulnerwise"
-version = "0.1.0"
+version = "0.2.0"
 description = "Evidence-based audit of known vulnerabilities in project dependencies"
 readme = "README.md"
 license = "MIT"

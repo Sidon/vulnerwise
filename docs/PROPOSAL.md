@@ -6,7 +6,7 @@ Status: draft, v0.1 in progress · Last updated: 2026-11-25 · Execution plan: [
 
 vulnerwise is a Claude Code plugin that answers one question for a software project: **which of my dependencies have known vulnerabilities, how risky are they, and what exactly should I change?** It answers with evidence. Every ID, CVSS score, fixed version and exploitation flag comes from a named source with its query date. When the tool cannot know something, it says so instead of guessing.
 
-It currently covers Python. The roadmap extends it to npm, Cargo, Go and CycloneDX SBOMs.
+It covers Python, npm, Cargo and Go projects, and CycloneDX SBOMs (v0.2).
 
 ## Problem
 
@@ -137,9 +137,11 @@ Each stage is small, reviewed and committed on its own.
 | 3 ✅ | README.md in English, README.pt-BR.md | Install, usage, exit codes and limitations documented in both languages |
 | 4 ✅ | EPSS enrichment ([FIRST API](https://api.first.org/epss/), free, no key) | EPSS score and percentile per CVE, with date; cached; offline-safe; recorded-response tests |
 | 5 ✅ | Repository hygiene: GitHub Actions CI (ruff, mypy, pytest), SECURITY.md, CHANGELOG, attribution for recorded OSV/GHSA test data | CI green on a push; licenses of test data verified |
-| 6 | First public release | Repository published, v0.1.0 tagged, install from GitHub verified |
+| 6 ✅ | First public release | Repository published, v0.1.0 tagged, install from GitHub verified |
 
-### v0.2: more ecosystems
+### v0.2: more ecosystems ✅
+
+Detailed and done in [PLAN.md](PLAN.md) (stages 9 to 17); `go.sum` is not read (decision D3).
 
 - A version-comparator port: PEP 440, SemVer (npm, Cargo), Go modules.
 - Readers for package-lock.json, Cargo.lock, go.mod/go.sum and CycloneDX SBOM.

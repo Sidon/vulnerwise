@@ -325,6 +325,13 @@ Result (2026-11-29):
 
 Done when: the release installs from GitHub and the four example projects audit as documented.
 
+Result before the tag (2026-11-29):
+- pip-audit reports "skipped: no Python packages" for a project without PyPI packages (checked before "not installed"). Bandit still runs whenever `--bandit` is given: it analyses Python code, not dependencies, so a Go repository with Python scripts can still ask for it (a deliberate change from the plan). Help of `--no-usage`, `--no-pip-audit` and `--bandit` says Python only.
+- SKILL.md: pasted SBOMs, the lock file per ecosystem that resolves an indeterminate version, "not checked" is not "unused", exit 2 asks for a lock file or an SBOM. READMEs, PROPOSAL.md status.
+- Version 0.2.0 in `pyproject.toml`, `__init__` and both plugin manifests; CHANGELOG `[0.2.0] - 2026-11-29`.
+- Isolated install from the local marketplace: the five examples audit from the installed copy as documented (Python Critical 166, npm Critical 61, Rust Critical 5, Go High 10, SBOM High 16 with log4j-core not analysed). One real question per ecosystem in Claude Code (`--plugin-dir` on the installed copy), in English and Portuguese: answers match the reports; the SBOM answer names log4j-core as not checked and marks its Log4Shell remark as not from the report. One Go question in Copilot CLI: correct.
+- To do after approval: push, tag `v0.2.0`, GitHub release, install from GitHub.
+
 ## v0.3: breadth and usage (outline)
 
 - Optional osv-scanner adapter: used when the binary is present, mapped into the same domain objects, never required.

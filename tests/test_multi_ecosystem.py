@@ -58,6 +58,12 @@ def test_lock_of_another_ecosystem_does_not_override() -> None:
 def test_pip_audit_ignores_other_ecosystems() -> None:
     res = PipAuditSource(which=lambda _: "/bin/pip-audit").query([Query("lodash", "4.17.15", NPM)])
     assert res.status.state is SourceState.SKIPPED
+    assert res.status.detail == "no Python packages"
+    # Checked before the executable, so a Go or npm project never reads "not installed".
+    res = PipAuditSource(which=lambda _: None).query([Query("lodash", "4.17.15", NPM)])
+    assert res.status.detail == "no Python packages"
+    mixed = [Query("lodash", "4.17.15", NPM), Query("pyyaml", None)]
+    res = PipAuditSource(which=lambda _: "/bin/pip-audit").query(mixed)
     assert res.status.detail == "no pinned version"
 
 

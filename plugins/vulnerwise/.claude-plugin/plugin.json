@@ -1,6 +1,6 @@
 {
   "name": "vulnerwise",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Evidence-based audit of known vulnerabilities in project dependencies: OSV, CISA KEV, NVD and FIRST EPSS, with fix versions, risk and upgrade commands.",
   "author": { "name": "Sidon Duarte", "url": "https://github.com/Sidon" },
   "homepage": "https://github.com/Sidon/vulnerwise",

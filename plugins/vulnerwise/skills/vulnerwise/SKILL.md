@@ -15,7 +15,7 @@ Answer whether project dependencies have known vulnerabilities, how risky they a
 
 Use the path the user gives (a project directory or a manifest file) or, if none, the current project directory. The CLI discovers, for Python, `requirements*.txt`, `pyproject.toml` (PEP 621, Poetry, uv), `poetry.lock`, `uv.lock`, `Pipfile.lock`, `setup.cfg`, and `setup.py` (read with `ast`, never executed); for npm, `package-lock.json`, `npm-shrinkwrap.json`, and `package.json`; for Cargo, `Cargo.lock` and `Cargo.toml`; for Go, `go.mod`. A CycloneDX JSON SBOM (`bom.json`, `*.cdx.json`) is read only when its path is given; discovery skips SBOMs in a directory. Nothing is installed or run. A project can mix ecosystems; each is resolved on its own.
 
-If the user pastes `pip freeze` output, save it to a temporary file and pass `--freeze-file <file>`. Versions from `pip freeze` take precedence over lock and declaration files.
+If the user pastes `pip freeze` output, save it to a temporary file and pass `--freeze-file <file>`. Versions from `pip freeze` take precedence over lock and declaration files. If the user pastes a CycloneDX JSON SBOM, save it to a temporary file ending in `.cdx.json` and pass that file as the path.
 
 ### 2. Run the CLI
 
@@ -34,7 +34,7 @@ Use options according to the request:
 - `--lang pt-BR`: when a Portuguese Markdown report is explicitly requested;
 - `--bandit`: when unsafe code patterns are requested (eval, pickle, yaml.load, `shell=True`, secrets);
 - `--offline`: for offline use or when requested; uses cache only;
-- `--no-usage`: for large projects when import scanning is unnecessary;
+- `--no-usage`: for large projects when import scanning is unnecessary (it only looks for imports of Python packages);
 - `--no-epss` / `--no-nvd`: when the user asks not to query those optional sources.
 
 The exit code is the first result:
@@ -43,7 +43,7 @@ The exit code is the first result:
 |---|---|---|
 | 0 | No confirmed vulnerability; complete analysis | Report with limitations |
 | 1 | An affected dependency was found | Report findings and remediation |
-| 2 | Path missing or no manifest found | Ask for the correct path or `pip freeze` output |
+| 2 | Path missing or no manifest found | Ask for the correct path, a lock file, an SBOM, or `pip freeze` output |
 | 3 | No confirmed finding, but analysis is incomplete | Report missing evidence (floating versions, unavailable source, or SBOM components not analysed) |
 
 ### 3. Read the report
@@ -56,11 +56,11 @@ Reply in the user''s language, beginning with the question they asked. Use this 
 
 1. **Summary**: overall risk, confirmed vulnerabilities and affected packages, active exploitation known to KEV, and whether the report is degraded. If the summary has a "Not analysed" row, name those dependencies: they were not checked, which is not the same as clean.
 2. **Findings**: the most severe rows (package, version, IDs, CVSS with source, KEV, EPSS, fixed version, probable usage). Report the total and where the complete list is.
-3. **Indeterminate**: dependencies with floating or unknown versions and what resolves the uncertainty (pinning, lock file, `pip freeze`).
+3. **Indeterminate**: dependencies with floating or unknown versions and what resolves the uncertainty: pinning, a lock file (`poetry.lock`, `uv.lock`, `package-lock.json`, `Cargo.lock`; for Go, `go mod tidy` with go 1.17+), or `pip freeze`.
 4. **Remediation**: the remediation table and commands for the package manager detected in the project (pip, poetry, uv, npm, cargo, or go). For a transitive npm package, relay the `overrides` note from the report; for a crate of a Cargo workspace member, relay the note about that member's `Cargo.toml`; for a Go module replaced in `go.mod`, relay the note about its `replace` directive. For an SBOM, give the target versions only and relay why there are no commands.
 5. **Sources and limits**: consulted sources with dates and limitations relevant to the case.
 
-Every claim must come from the report: IDs, versions, CVSS scores, KEV presence, and fixed versions must be copied with source and query date. If data is absent, say that the source does not publish it. A result with no findings is "no confirmed vulnerability in the consulted sources", limited to the identified versions. A CVE absent from KEV is "not in the catalog". EPSS is a predicted probability of exploitation in the next 30 days, with a model date: a low EPSS is "low predicted probability", never "not exploited" or "safe", and it never changes the risk level. "Probable usage" means the package is imported, not that the flaw is exploitable. In degraded mode, name the unavailable source and limit the conclusion.
+Every claim must come from the report: IDs, versions, CVSS scores, KEV presence, and fixed versions must be copied with source and query date. If data is absent, say that the source does not publish it. A result with no findings is "no confirmed vulnerability in the consulted sources", limited to the identified versions. A CVE absent from KEV is "not in the catalog". EPSS is a predicted probability of exploitation in the next 30 days, with a model date: a low EPSS is "low predicted probability", never "not exploited" or "safe", and it never changes the risk level. "Probable usage" means the package is imported, not that the flaw is exploitable; it is checked for Python packages only, and "not checked" is not "unused". In degraded mode, name the unavailable source and limit the conclusion.
 
 ### 5. Offer remediation
 

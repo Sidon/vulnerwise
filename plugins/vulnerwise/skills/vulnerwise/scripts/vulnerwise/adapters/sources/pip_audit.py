@@ -120,10 +120,15 @@ class PipAuditSource:
             queries: Packages to look up.
 
         Returns:
-            SKIPPED when not installed, offline or nothing is pinned; UNAVAILABLE
+            SKIPPED when there is no PyPI package (checked first, so a project in
+            another ecosystem never reads "not installed"), when not installed,
+            offline or nothing is pinned; UNAVAILABLE
             when every run failed; PARTIAL when some did; otherwise OK.
         """
-        pinned = [q for q in queries if q.version and q.ecosystem is Ecosystem.PYPI]
+        python = [q for q in queries if q.ecosystem is Ecosystem.PYPI]
+        if not python:
+            return SourceResult(self._status(SourceState.SKIPPED, "no Python packages"))
+        pinned = [q for q in python if q.version]
         exe = self._which("pip-audit")
         if exe is None:
             return SourceResult(self._status(SourceState.SKIPPED, "not installed"))
