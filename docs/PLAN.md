@@ -304,10 +304,18 @@ Result (2026-11-28):
 - `examples/vulnerable-go` (`go.mod` and `go.sum` from `go mod tidy`, no build). Real run: exit 1, High, 10 vulnerabilities in 4 modules (golang.org/x/text 4 advisories, gin 3, x/sys 2, jwt-go CVE-2020-26160 without a fix), 16 modules (4 direct).
 - Mutation checks on indirect comments, version-specific replace and exclude are caught by the tests. 407 tests pass.
 
-### Stage 16: CycloneDX SBOM
+### Stage 16: CycloneDX SBOM ✅
 
 - Reader for CycloneDX JSON (1.4 to 1.6), per D5; components without a `purl`, or with an unsupported type, are listed as not analysed.
 - Docs.
+
+Result (2026-11-29):
+- `adapters/manifests/cyclonedx.py`: CycloneDX JSON (`bom.json`, `*.bom.json`, `*sbom.json`, `*.cdx.json`); `parse_purl` (qualifiers and subpath ignored; an unencoded npm scope is not a version); nested components read, a component listed twice kept once (direct if any copy is); direct components from the main component's `dependencies` entry (none: all direct, with a warning); `optional`/`excluded` scopes as the group; versions the ecosystem cannot parse are unknown.
+- New `ManifestKind.SBOM`; `ManifestResult.ecosystem` is None for an SBOM. `resolve` keeps an SBOM as its own unit, never merged with the locks next to it. Discovery skips SBOMs in a directory (they would repeat the locks' findings or describe another build); an SBOM is read when given as the path.
+- Added while testing the example: a `pkg:maven` log4j-core 2.14.1 (Log4Shell) would only have shown as a warning at the end. Not-analysed components are now a field (`ManifestResult.not_analysed`, `AuditReport.not_analysed`, JSON `not_analysed`), a "Not analysed" summary row in both languages, and a clean result with any exits 3.
+- No commands for SBOM components (target versions stay, with a note), and no import scan for an SBOM path (the code may not be next to it: "import not found" would have no evidence behind it).
+- `examples/vulnerable-sbom/bom.cdx.json` (hand-written, components of the other examples plus log4j-core). Real run: exit 1, High, 16 vulnerabilities in 4 packages (jinja2, lodash, time, golang.org/x/text), log4j-core named as not analysed.
+- The Python example's JSON is identical to stage 15's apart from the new empty `not_analysed`; both Markdown reports are identical. Seven mutations caught. 421 tests pass.
 
 ### Stage 17: skill, docs and release 0.2.0
 

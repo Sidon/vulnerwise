@@ -2,7 +2,7 @@
 
 [Português (Brasil)](README.pt-BR.md)
 
-A Claude Code plugin that answers one question about a Python, npm, Rust or Go project: **which dependencies have known vulnerabilities, how risky are they, and what exactly should I change?**
+A Claude Code plugin that answers one question about a Python, npm, Rust or Go project, or a CycloneDX SBOM: **which dependencies have known vulnerabilities, how risky are they, and what exactly should I change?**
 
 It answers with evidence. Every ID, CVSS score, fixed version, exploitation flag and EPSS score comes from a named source with its query date. When it cannot know something, the report says so:
 
@@ -12,7 +12,7 @@ It answers with evidence. Every ID, CVSS score, fixed version, exploitation flag
 
 vulnerwise does not try to cover every lockfile format; [osv-scanner](https://github.com/google/osv-scanner) already does that. It is the layer that turns vulnerability data into an answer an agent can give without overstating it. See [docs/PROPOSAL.md](docs/PROPOSAL.md) for the goals and design.
 
-Status: v0.1.0 released for Python; npm, Cargo and Go support is on `main` for the next release. CycloneDX SBOMs are on the [roadmap](docs/PROPOSAL.md#roadmap).
+Status: v0.1.0 released for Python; npm, Cargo, Go and CycloneDX SBOM support is on `main` for the next release. See the [roadmap](docs/PROPOSAL.md#roadmap).
 
 ## Install
 
@@ -151,8 +151,9 @@ The full report continues with every finding and its details, the dependencies w
 - npm: `package-lock.json` and `npm-shrinkwrap.json` (lockfile v1, v2 and v3, nested copies included), and `package.json`
 - Cargo: `Cargo.lock` and `Cargo.toml` (dev, build and target tables, renamed and workspace dependencies; workspace members are covered by the root lock)
 - Go: `go.mod` (`require`, `// indirect`, `replace` and `exclude`; `go.sum` is not a version source)
+- CycloneDX JSON SBOMs (1.4 to 1.6), passed as the path: `bom.json`, `*.bom.json`, `*sbom.json` or `*.cdx.json`. Each component's ecosystem comes from its purl (`pkg:pypi`, `pkg:npm`, `pkg:cargo`, `pkg:golang`); other components are named as not analysed. An SBOM gets target versions but no commands, since it does not say which package manager built it, and no import scan
 
-Within each directory and ecosystem, `pip freeze` takes precedence over a lock file, which takes precedence over declarations; a `package-lock.json` never overrides the Python manifests next to it. Virtualenvs, `node_modules`, build directories and cache-tagged directories such as Cargo's `target/` are skipped. Probable usage is checked for Python packages only; other findings show "not checked". `examples/vulnerable-node`, `examples/vulnerable-rust` and `examples/vulnerable-go` are projects to try it on.
+Within each directory and ecosystem, `pip freeze` takes precedence over a lock file, which takes precedence over declarations; a `package-lock.json` never overrides the Python manifests next to it. Virtualenvs, `node_modules`, build directories and cache-tagged directories such as Cargo's `target/` are skipped. Probable usage is checked for Python packages only; other findings show "not checked". `examples/vulnerable-node`, `examples/vulnerable-rust` and `examples/vulnerable-go` are projects to try it on, and `examples/vulnerable-sbom/bom.cdx.json` is an SBOM.
 
 ## Sources, cache and offline mode
 

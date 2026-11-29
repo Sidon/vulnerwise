@@ -1,0 +1,26 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "vulnerable-sbom",
+      "name": "vulnerable-sbom",
+      "version": "0.1.0",
+      "description": "Deliberately vulnerable components for trying vulnerwise. Do not deploy."
+    }
+  },
+  "components": [
+    {"type": "library", "bom-ref": "jinja2", "name": "jinja2", "version": "2.10", "purl": "pkg:pypi/jinja2@2.10"},
+    {"type": "library", "bom-ref": "markupsafe", "name": "markupsafe", "version": "2.1.5", "purl": "pkg:pypi/markupsafe@2.1.5"},
+    {"type": "library", "bom-ref": "lodash", "name": "lodash", "version": "4.17.15", "purl": "pkg:npm/lodash@4.17.15"},
+    {"type": "library", "bom-ref": "time", "name": "time", "version": "0.1.43", "purl": "pkg:cargo/time@0.1.43"},
+    {"type": "library", "bom-ref": "x-text", "name": "text", "group": "golang.org/x", "version": "v0.3.5", "purl": "pkg:golang/golang.org/x/text@v0.3.5"},
+    {"type": "library", "bom-ref": "log4j", "name": "log4j-core", "group": "org.apache.logging.log4j", "version": "2.14.1", "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"}
+  ],
+  "dependencies": [
+    {"ref": "vulnerable-sbom", "dependsOn": ["jinja2", "lodash", "time", "x-text", "log4j"]},
+    {"ref": "jinja2", "dependsOn": ["markupsafe"]}
+  ]
+}

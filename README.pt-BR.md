@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Plugin do Claude Code que responde uma pergunta sobre um projeto Python, npm, Rust ou Go: **quais dependências têm vulnerabilidades conhecidas, qual o risco de cada uma e o que exatamente devo mudar?**
+Plugin do Claude Code que responde uma pergunta sobre um projeto Python, npm, Rust ou Go, ou um SBOM CycloneDX: **quais dependências têm vulnerabilidades conhecidas, qual o risco de cada uma e o que exatamente devo mudar?**
 
 A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida, indicação de exploração e nota EPSS vem de uma fonte identificada, com a data da consulta. Quando não é possível saber algo, o relatório diz isso:
 
@@ -12,7 +12,7 @@ A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida, indicaçã
 
 O vulnerwise não tenta cobrir todos os formatos de lockfile; o [osv-scanner](https://github.com/google/osv-scanner) já faz isso. Ele é a camada que transforma dados de vulnerabilidade numa resposta que um agente pode dar sem exagerar. Objetivos e design em [docs/PROPOSAL.md](docs/PROPOSAL.md) (em inglês).
 
-Estado: v0.1.0 publicada para Python; o suporte a npm, Cargo e Go está no `main` para a próxima versão. SBOMs CycloneDX estão no [roadmap](docs/PROPOSAL.md#roadmap).
+Estado: v0.1.0 publicada para Python; o suporte a npm, Cargo, Go e SBOMs CycloneDX está no `main` para a próxima versão. Veja o [roadmap](docs/PROPOSAL.md#roadmap).
 
 ## Instalação
 
@@ -153,8 +153,9 @@ O relatório completo continua com todos os achados e seus detalhes, as dependê
 - npm: `package-lock.json` e `npm-shrinkwrap.json` (lockfile v1, v2 e v3, inclusive cópias aninhadas) e `package.json`
 - Cargo: `Cargo.lock` e `Cargo.toml` (tabelas de dev, build e target, dependências renomeadas e de workspace; membros do workspace são cobertos pelo lock da raiz)
 - Go: `go.mod` (`require`, `// indirect`, `replace` e `exclude`; o `go.sum` não é fonte de versões)
+- SBOMs CycloneDX JSON (1.4 a 1.6), passados como caminho: `bom.json`, `*.bom.json`, `*sbom.json` ou `*.cdx.json`. O ecossistema de cada componente vem do seu purl (`pkg:pypi`, `pkg:npm`, `pkg:cargo`, `pkg:golang`); os demais componentes são listados como não analisados. Um SBOM recebe versões-alvo, mas não comandos, porque não diz qual gerenciador o gerou, nem busca de imports
 
-Em cada diretório e ecossistema, o `pip freeze` prevalece sobre o lock file, que prevalece sobre as declarações; um `package-lock.json` nunca se sobrepõe aos manifestos Python ao lado dele. Ambientes virtuais, `node_modules`, diretórios de build e diretórios marcados como cache, como o `target/` do Cargo, são ignorados. O uso provável só é verificado para pacotes Python; os demais achados aparecem como "não verificado". `examples/vulnerable-node`, `examples/vulnerable-rust` e `examples/vulnerable-go` são projetos para testar.
+Em cada diretório e ecossistema, o `pip freeze` prevalece sobre o lock file, que prevalece sobre as declarações; um `package-lock.json` nunca se sobrepõe aos manifestos Python ao lado dele. Ambientes virtuais, `node_modules`, diretórios de build e diretórios marcados como cache, como o `target/` do Cargo, são ignorados. O uso provável só é verificado para pacotes Python; os demais achados aparecem como "não verificado". `examples/vulnerable-node`, `examples/vulnerable-rust` e `examples/vulnerable-go` são projetos para testar, e `examples/vulnerable-sbom/bom.cdx.json` é um SBOM.
 
 ## Fontes, cache e modo offline
 

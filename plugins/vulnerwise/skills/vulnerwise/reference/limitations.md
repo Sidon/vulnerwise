@@ -2,7 +2,7 @@
 
 ## Coverage
 
-- PyPI, npm, crates.io (Cargo) and Go modules. CycloneDX SBOMs are planned. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
+- PyPI, npm, crates.io (Cargo) and Go modules, from manifests or from a CycloneDX JSON SBOM. XML and SPDX SBOMs are not read. System dependencies, container images, bundled native extensions and packages from other indexes are not evaluated.
 - Packages from git, a local path, a URL or an editable install have an unknown version: the declared number does not guarantee a match with a published release.
 - Without a lock file or `pip freeze`, there are no transitive dependencies: only the declared ones are audited.
 - `setup.py` is read statically; lists computed at runtime are not read (a warning says so). Neither is `pyproject.toml` with `dynamic = ["dependencies"]`.
@@ -32,6 +32,14 @@
 - `replace` directives are applied: a module replaced by another is audited as the replacement at its version; one replaced by a local directory has an unknown version, so its advisories are indeterminate. A required version removed by `exclude` is unknown too, since the go command builds a different one.
 - Workspaces (`go.work`) are not read; each module's `go.mod` is audited on its own.
 - The Go standard library (`stdlib` and `toolchain` advisories) is not evaluated: the `go` and `toolchain` directives give a minimum, not the toolchain that builds the binary. Use `govulncheck` for that, and for whether vulnerable symbols are actually called.
+
+### CycloneDX SBOM
+
+- Only JSON, spec versions 1.4 to 1.6 (others are read as 1.6, with a warning). An SBOM is read only when its path is given: in a directory it would repeat the lock files' findings or describe another build. It is never merged with the manifests next to it.
+- A component's ecosystem comes from its purl. Components without a purl, or with another purl type (`pkg:maven`, `pkg:deb`, `pkg:gem`...), are named in the summary as not analysed, and a clean result then exits with 3 (incomplete).
+- Versions are the ones the SBOM records; one the ecosystem's grammar cannot parse is unknown. A `pkg:golang` purl naming a package inside a module is queried as that path, which OSV may not know.
+- Direct components are the ones the main component depends on in the `dependencies` graph; without that graph, all count as direct (a warning says so). `optional` and `excluded` scopes become the group.
+- No upgrade commands and no import scan: the SBOM does not say which package manager built it, nor where the code is.
 
 ## Evaluation
 
