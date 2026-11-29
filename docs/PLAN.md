@@ -1,6 +1,6 @@
 # vulnerwise: execution plan
 
-Status: active · Last updated: 2026-11-26 · Source: [PROPOSAL.md](PROPOSAL.md)
+Status: active · Last updated: 2026-11-29 · Source: [PROPOSAL.md](PROPOSAL.md)
 
 This file turns the roadmap in PROPOSAL.md into concrete, ordered work. PROPOSAL.md says *what* and *why*; this file says *how*, *in which order* and *how we know it is done*. When a stage finishes, tick it here and in PROPOSAL.md's roadmap table.
 
@@ -36,7 +36,8 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 2. ~~Stage 6~~ ✅ first public release, v0.1.0 on 2026-11-28.
 3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
 4. ~~Pending~~ ✅ SonarLint complexity refactor.
-5. **v0.2** (next): more ecosystems, stages 9 to 17 below; decisions D1 to D7 to confirm first. Then **v0.3**.
+5. ~~v0.2~~ ✅ more ecosystems, stages 9 to 17, released 0.2.0 on 2026-11-29.
+6. **v0.3** (next): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 to confirm first.
 
 ## v0.1: Python, publish-ready
 
@@ -332,10 +333,52 @@ Result before the tag (2026-11-29):
 - Isolated install from the local marketplace: the five examples audit from the installed copy as documented (Python Critical 166, npm Critical 61, Rust Critical 5, Go High 10, SBOM High 16 with log4j-core not analysed). One real question per ecosystem in Claude Code (`--plugin-dir` on the installed copy), in English and Portuguese: answers match the reports; the SBOM answer names log4j-core as not checked and marks its Log4Shell remark as not from the report. One Go question in Copilot CLI: correct.
 - Released 2026-11-29 with the user's approval: tag `v0.2.0` on `4db202e` (CI green), GitHub release https://github.com/Sidon/vulnerwise/releases/tag/v0.2.0. Install from GitHub in an isolated config gives 0.2.0 without `__pycache__`, and the five examples audit as documented.
 
-## v0.3: breadth and usage (outline)
+## v0.3: breadth and usage
 
-- Optional osv-scanner adapter: used when the binary is present, mapped into the same domain objects, never required.
-- Import heuristics for JavaScript and Go, labelled as heuristics in the report.
+v0.3 reads more lock files through osv-scanner, when the user already has it, and adds probable-usage heuristics for JavaScript and Go. Facts below come from the osv-scanner docs (google.github.io/osv-scanner) and releases page, read on 2026-11-29; latest release v2.7.1.
+
+### Decisions (recommendations; confirm before stage 18)
+
+| # | Question | Recommendation |
+|---|---|---|
+| E1 | What osv-scanner is used for | A lock-file reader only. vulnerwise takes the package list from `osv-scanner scan source --format json --all-packages` (name, version, ecosystem, file) and ignores its vulnerability results: advisories are queried and evaluated by vulnerwise as for every other manifest, so the three statuses, citations, cache and degraded state stay the same. Cost: osv-scanner documents no packages-only mode, so it also queries osv.dev itself; the docs say so |
+| E2 | Which files it reads | Only formats with no native reader, found by vulnerwise's own discovery (same skipped directories and depth) and passed one by one with `--lockfile`. Native readers always win, so no file is read twice. v0.3: `yarn.lock`, `pnpm-lock.yaml`, `bun.lock` (npm); `pdm.lock`, `pylock.toml` (PyPI); and the formats of E3. `--no-resolve` is always passed, so `pom.xml` never triggers deps.dev or Maven Central requests |
+| E3 | Ecosystems with no version grammar in vulnerwise (Maven, RubyGems, Packagist, NuGet, Pub, Hex, CRAN...) | Their packages are listed as not analysed, by name (`rails@7.0.0 (RubyGems: no version rules)`), so the report says "found, not checked" and the exit code is 3. Trusting osv-scanner's own match instead would give no local evaluation, so no indeterminate status and no target version. Grammars for Maven and RubyGems can come later, one stage each |
+| E4 | When it runs | Automatically when an `osv-scanner` 2.x is on `PATH` (checked with `--version`; the JSON format is stable within a major version); `--no-osv-scanner` turns it off. vulnerwise never installs or downloads it. The report's sources list names it with its version and path |
+| E5 | When it is missing or fails | A discovered `yarn.lock` (or other E2 file) is listed as not analysed, `yarn.lock (needs osv-scanner)`, with a warning pointing to the official install page; exit code 3. A failure (exit 127 or 129+, timeout, invalid JSON, version 1.x) gives the same, with the error. Not degraded: osv-scanner is optional, like EPSS |
+| E6 | Evidence and direct/transitive | Evidence is the file; the line is unknown unless the JSON gives one. Direct or transitive as the JSON says, if it does; otherwise all counted as direct with a warning, as for an SBOM without a graph. Decided when the real output is recorded (stage 18) |
+| E7 | Fixtures | Real JSON outputs recorded from an osv-scanner the user installs (Go here is 1.22, below the 1.26.2 a source build needs, and downloaded binaries are not run unverified). Tests use a fake runner, as for pip-audit |
+| E8 | Import heuristics | Regular expressions, not parsers, labelled "heuristic" in the report; never change the risk level. JavaScript and TypeScript: `import ... from`, `import()`, `require()`, `export ... from`; the package is the first path segment, or `@scope/name`; relative paths and `node:` built-ins skipped. Go: `import` lines and blocks in `.go` files; an import matches the module whose path is its longest prefix; `vendor/` skipped. Rust stays "not checked" |
+
+### Stage 18: record osv-scanner output
+
+- The user installs osv-scanner 2.x (Homebrew, a distribution package, or a release binary verified with its SLSA provenance).
+- Record `--format json --all-packages --no-resolve` output for a `yarn.lock`, a `pnpm-lock.yaml`, a `pdm.lock` and a `Gemfile.lock`, plus `--version` output and one failure. Fixture licences in `tests/fixtures/README.md`.
+- Settle E6 from the real output (is there a line, a direct flag, a purl).
+
+### Stage 19: the osv-scanner reader
+
+- `adapters/manifests/osv_scanner.py`: an `OsvScannerReader` (a `ManifestReader`, kind LOCK) with injected `which` and `runner`, a timeout, the version check, the ecosystem map from OSV names to `Ecosystem`, and not-analysed entries for E3 and E5.
+- Discovery offers the E2 file names to it; native readers stay first.
+- Tests with the recorded outputs and a fake runner: each file type, an E3 ecosystem, missing binary, version 1.x, exit 127, timeout, invalid JSON, no packages (exit 128).
+
+### Stage 20: options, report and docs for osv-scanner
+
+- `--no-osv-scanner`; the sources list and the not-analysed row name osv-scanner; npm upgrade commands also for yarn and pnpm (`yarn up`, `pnpm update`) when the lock says so.
+- SKILL.md: the agent never installs osv-scanner; it tells the user it is optional and links the official install page. README (en, pt), reference/limitations.md: what it adds, that it is not installed, that it queries osv.dev itself.
+- `examples/vulnerable-yarn` (a vulnerable `yarn.lock`); real run with and without osv-scanner.
+
+### Stage 21: JavaScript import heuristic
+
+- Usage scanner for npm packages per E8 (`.js .mjs .cjs .jsx .ts .tsx`, skipping `node_modules` and build output); same limits and evidence format as the Python scan. Report says "heuristic".
+
+### Stage 22: Go import heuristic
+
+- Usage scanner for Go modules per E8. Report says "heuristic".
+
+### Stage 23: skill, docs and release 0.3.0
+
+- SKILL.md, READMEs, PROPOSAL.md, CHANGELOG `[0.3.0]`, version in the four places. Isolated install: every example audits as documented, with and without osv-scanner. Tag and release only with the user's approval.
 
 ## Open questions: recommendations
 
