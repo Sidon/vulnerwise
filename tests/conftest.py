@@ -5,9 +5,16 @@ from collections.abc import Callable
 import pytest
 
 from vulnerwise.adapters.ecosystems.pypi import version_from_spec
+from vulnerwise.adapters.manifests import osv_scanner
 from vulnerwise.domain import AffectedRange, CvssScore, Package, Vulnerability
 
 VulnFactory = Callable[..., Vulnerability]
+
+
+@pytest.fixture(autouse=True)
+def no_real_osv_scanner(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never run an installed osv-scanner (it queries osv.dev): none is found."""
+    monkeypatch.setattr(osv_scanner, "locate_osv_scanner", lambda: (None, ["PATH"]))
 
 
 @pytest.fixture

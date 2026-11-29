@@ -16,6 +16,7 @@ from vulnerwise.adapters.manifests.cyclonedx import CycloneDxReader
 from vulnerwise.adapters.manifests.gomod import GoModReader
 from vulnerwise.adapters.manifests.locks import PipfileLockReader, PoetryLockReader, UvLockReader
 from vulnerwise.adapters.manifests.npm import PackageJsonReader, PackageLockReader
+from vulnerwise.adapters.manifests.osv_scanner import OsvScannerReader
 from vulnerwise.adapters.manifests.pyproject import PyprojectReader
 from vulnerwise.adapters.manifests.requirements import RequirementsReader, read_pip_freeze
 from vulnerwise.adapters.manifests.setup_files import SetupCfgReader, SetupPyReader
@@ -43,8 +44,13 @@ def skip_dir(parent: Path, name: str) -> bool:
     return (parent / name / "CACHEDIR.TAG").is_file()
 
 
-def default_readers() -> list[ManifestReader]:
-    """Return one reader per supported format; the first match wins in `discover`."""
+def default_readers(osv_scanner: bool = True) -> list[ManifestReader]:
+    """Return one reader per supported format; the first match wins in `discover`.
+
+    Args:
+        osv_scanner: False turns off the osv-scanner reader; the lock files only it
+            reads are then named as not analysed.
+    """
     return [
         RequirementsReader(),
         PyprojectReader(),
@@ -59,6 +65,7 @@ def default_readers() -> list[ManifestReader]:
         CargoTomlReader(),
         GoModReader(),
         CycloneDxReader(),
+        OsvScannerReader(enabled=osv_scanner),
     ]
 
 

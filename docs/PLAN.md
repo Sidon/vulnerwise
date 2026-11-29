@@ -359,11 +359,14 @@ v0.3 reads more lock files through osv-scanner, when the user already has it, an
 - `--offline` without a local database prints the packages but exits 127, and `--x-no-default-plugins --x-plugins lockfile` still matches advisories: osv-scanner always queries osv.dev, as E1 says.
 - Found on the way: the binary lands in `~/go/bin`, which was on the user's login `PATH` but not on the agent's. Stage 19 also looks in the usual install directories (`~/go/bin`, `$GOBIN`, Homebrew) when `PATH` has none, and the warning says where it looked.
 
-### Stage 19: the osv-scanner reader
+### Stage 19: the osv-scanner reader ✅
 
-- `adapters/manifests/osv_scanner.py`: an `OsvScannerReader` (a `ManifestReader`, kind LOCK) with injected `which` and `runner`, a timeout, the version check, the ecosystem map from OSV names to `Ecosystem`, and not-analysed entries for E3 and E5.
-- Discovery offers the E2 file names to it; native readers stay first.
-- Tests with the recorded outputs and a fake runner: each file type, an E3 ecosystem, missing binary, version 1.x, exit 127, timeout, invalid JSON, no packages (exit 128).
+- `adapters/manifests/osv_scanner.py`: `OsvScannerReader` (a `ManifestReader`, kind LOCK), registered last in `default_readers(osv_scanner=True)`, so native readers keep their files. It reads the `LOCK_FILES` names: the E2 files plus Ruby, PHP, Gradle, NuGet, Dart, Elixir, R, Conan and Haskell locks (E3, not analysed). `pom.xml` is left out: it is a declaration, not a lock.
+- The binary is found on `PATH`, then in `$GOBIN`, `$GOPATH/bin`, `~/go/bin` and the Homebrew directories; `--version` is checked once per run and must be 2.x. `--lockfile :<path>`: the leading colon keeps a path with a colon working (checked with the real binary).
+- Change to E6, better than planned: when a `package.json` (npm) or `pyproject.toml` (PyPI) sits next to the lock, its packages start as transitive and the declaration marks the direct ones when the directory is resolved, as for `package-lock.json`. Only without it are all counted as direct, with a warning.
+- `exact_version` moved from the SBOM reader to `_common.py`, shared by both.
+- Tests: `tests/test_osv_scanner.py` (20, fake runner on the recorded output); the root `tests/conftest.py` makes the default locator find nothing, so no test can run a real osv-scanner. Mutations of the direct rule, the version check, the exit 128 case and the single probe are all caught.
+- Real run with osv-scanner 2.7.1 found in `~/go/bin` (not on the agent's `PATH`): the yarn fixture is Critical, 7 vulnerabilities in 3 packages; the Ruby fixture exits 3, its three gems not analysed.
 
 ### Stage 20: options, report and docs for osv-scanner
 

@@ -20,10 +20,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-from vulnerwise.adapters.ecosystems import BY_ECOSYSTEM
-from vulnerwise.adapters.manifests._common import rel
+from vulnerwise.adapters.manifests._common import exact_version, rel
 from vulnerwise.domain.ecosystem import Ecosystem
-from vulnerwise.domain.package import Package, PinKind, Version
+from vulnerwise.domain.package import Package
 from vulnerwise.ports.manifest_reader import ManifestKind, ManifestResult
 
 PURL_TYPES = {
@@ -139,16 +138,6 @@ def _line_of(text: str, needle: str) -> int | None:
     return None if at < 0 else text.count("\n", 0, at) + 1
 
 
-def _version(ecosystem: Ecosystem, value: str | None) -> Version:
-    """Pinned when the ecosystem's grammar parses `value`; unknown otherwise."""
-    if not value:
-        return Version("no version", PinKind.UNKNOWN)
-    rules = BY_ECOSYSTEM.get(ecosystem)
-    if rules is None or rules.parse(value) is None:
-        return Version(value, PinKind.UNKNOWN)
-    return Version.locked(value)
-
-
 class CycloneDxReader:
     """Reads a CycloneDX JSON SBOM.
 
@@ -226,7 +215,7 @@ class CycloneDxReader:
         scope = comp.get("scope")
         return Package(
             _package_name(purl),
-            _version(ecosystem, value),
+            exact_version(ecosystem, value),
             source,
             direct=direct is None or str(comp.get("bom-ref")) in direct,
             line=_line_of(text, json.dumps(raw)[1:-1]),

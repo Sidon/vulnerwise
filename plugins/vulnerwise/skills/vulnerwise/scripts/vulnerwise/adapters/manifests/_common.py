@@ -1,4 +1,4 @@
-"""Helpers shared by the manifest readers: relative paths, evidence lines, PEP 508."""
+"""Helpers shared by the manifest readers: paths, evidence lines, versions, PEP 508."""
 
 from __future__ import annotations
 
@@ -9,7 +9,9 @@ from typing import Any
 
 from packaging.requirements import InvalidRequirement, Requirement
 
+from vulnerwise.adapters.ecosystems import BY_ECOSYSTEM
 from vulnerwise.adapters.ecosystems.pypi import version_from_spec
+from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.package import Package, PinKind, Version
 from vulnerwise.ports.manifest_reader import ManifestResult
 
@@ -113,3 +115,24 @@ def requirement_to_package(
         group=group,
     )
     return pkg, None
+
+
+def exact_version(ecosystem: Ecosystem, value: str | None) -> Version:
+    """The version a lock file or SBOM records, pinned when the ecosystem parses it.
+
+    A value the ecosystem's grammar rejects (``file:../x``, a Git URL) or a missing
+    one gives an UNKNOWN version, so its findings are indeterminate rather than
+    evaluated against a version that is not one.
+
+    Example:
+        >>> exact_version(Ecosystem.NPM, "4.17.15").pin.name
+        'PINNED'
+        >>> exact_version(Ecosystem.NPM, "file:../x").pin.name
+        'UNKNOWN'
+    """
+    if not value:
+        return Version("no version", PinKind.UNKNOWN)
+    rules = BY_ECOSYSTEM.get(ecosystem)
+    if rules is None or rules.parse(value) is None:
+        return Version(value, PinKind.UNKNOWN)
+    return Version.locked(value)
