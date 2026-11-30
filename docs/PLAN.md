@@ -34,7 +34,7 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 20 (osv-scanner options, report, docs) | Done 2026-11-29 |
 | Stage 21 (JavaScript import heuristic) | Done 2026-11-29 |
 | Stage 22 (Go import heuristic) | Done 2026-11-30 |
-| Stage 23 (release 0.3.0) | Prepared 2026-11-30; push, tag and release await approval |
+| Stage 23 (release 0.3.0) | Done 2026-11-30: tag `v0.3.0` on `8867862`, GitHub release |
 | Tests | 468 pass (including doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
@@ -45,7 +45,7 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
 4. ~~Pending~~ ✅ SonarLint complexity refactor.
 5. ~~v0.2~~ ✅ more ecosystems, stages 9 to 17, released 0.2.0 on 2026-11-29.
-6. **v0.3** (in progress): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 approved, stages 18 to 22 done, 23 prepared.
+6. ~~v0.3~~ ✅ osv-scanner and import heuristics, stages 18 to 23, released 0.3.0 on 2026-11-30.
 
 ## v0.1: Python, publish-ready
 
@@ -402,12 +402,12 @@ v0.3 reads more lock files through osv-scanner, when the user already has it, an
 - Known limit, documented: a module replaced in `go.mod` is audited under the replacement's path while the code imports the original, so it reads "import not found".
 - Real run on `examples/vulnerable-go` (its `main.go` already imported the modules): jwt-go, gin and x/text probable, x/sys not directly imported. Tests: `tests/test_go_usage.py` on `fixtures/go_usage`; mutations of the longest-prefix rule, the skipped directories, comment blanking, the go.mod module list and the heuristic label all caught. Tests: 468.
 
-### Stage 23: skill, docs and release 0.3.0
+### Stage 23: skill, docs and release 0.3.0 ✅
 
 - Version 0.3.0 in `pyproject.toml` (and `uv.lock`), `__init__` and both plugin manifests (keywords yarn, pnpm, osv-scanner added); CHANGELOG `[0.3.0] - 2026-11-30`; README status lines (en, pt) and PROPOSAL.md roadmap (v0.3 ✅). SKILL.md and references were updated in stages 20 to 22.
 - Isolated install from the local marketplace gives 0.3.0. From the installed copy: Python Critical 166 (10 packages), npm Critical 61 (15), Rust Critical 5 (4), Go High 10 (4), SBOM High 16 (4) with log4j-core not analysed, all as in 0.2.0; yarn Critical 37 (4) with osv-scanner, and 32 (3) with `yarn.lock (needs osv-scanner)` under `--no-osv-scanner`. Probable usage: flask, jinja2, pillow, pyyaml, requests (Python); express, lodash (npm); axios (yarn); jwt-go, gin, x/text (Go).
 - Real questions in Claude Code (`--plugin-dir` on the installed copy): the yarn project in Portuguese (names osv-scanner 2.7.1, 37 confirmed, only axios imported and says the check is heuristic, Yarn 1 commands with `resolutions`) and Go usage in English (three modules imported, "matching import lines, not calls", points to govulncheck). Both match the reports.
-- Pending the user's approval: push, tag `v0.3.0`, GitHub release, and the install from GitHub.
+- Released 2026-11-30 with the user's approval: pushed `8867862` (CI green), tag `v0.3.0`, GitHub release https://github.com/Sidon/vulnerwise/releases/tag/v0.3.0. Install from GitHub in an isolated config gives 0.3.0 without `__pycache__`, and every example audits as above, with and without osv-scanner.
 
 ## Open questions: recommendations
 
