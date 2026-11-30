@@ -102,7 +102,7 @@ PYTHONPATH=plugins/vulnerwise/skills/vulnerwise/scripts uv run --no-project --py
 | `--no-nvd` | Não consulta o NVD para notas CVSS ausentes |
 | `--no-epss` | Não consulta o FIRST EPSS |
 | `--no-pip-audit` | Não roda o pip-audit, mesmo se estiver instalado (ele só verifica pacotes PyPI) |
-| `--no-usage` | Não procura imports no código (Python; JavaScript e TypeScript para pacotes npm, heurística) |
+| `--no-usage` | Não procura imports no código (Python; JavaScript, TypeScript e Go, heurística) |
 | `--no-osv-scanner` | Não roda o osv-scanner, mesmo se estiver instalado |
 | `--bandit` | Roda o Bandit no código Python, se estiver instalado |
 | `--cache-dir DIR` | Diretório do cache (padrão: `~/.cache/vulnerwise`) |
@@ -163,7 +163,7 @@ O vulnerwise nunca instala o osv-scanner. Se quiser que os lock files acima seja
 
 Só a lista de pacotes dele é usada: as vulnerabilidades continuam sendo consultadas e avaliadas pelo vulnerwise, então o relatório é igual ao de qualquer outro lock file. O osv-scanner consulta o osv.dev por conta própria, por isso não roda com `--offline`; `--no-osv-scanner` o desliga. Sem ele, um `yarn.lock` aparece no resumo como não analisado (`yarn.lock (needs osv-scanner)`) e a auditoria termina com código 3. A tabela de fontes do relatório mostra a versão e o caminho usados. `examples/vulnerable-yarn` é um projeto para testar.
 
-Em cada diretório e ecossistema, o `pip freeze` prevalece sobre o lock file, que prevalece sobre as declarações; um `package-lock.json` nunca se sobrepõe aos manifestos Python ao lado dele. Ambientes virtuais, `node_modules`, diretórios de build e diretórios marcados como cache, como o `target/` do Cargo, são ignorados. O uso provável é verificado para pacotes Python e, com uma busca heurística de imports em JavaScript e TypeScript que o relatório identifica como tal, para pacotes npm; achados de Rust e Go aparecem como "não verificado". `examples/vulnerable-node`, `examples/vulnerable-rust` e `examples/vulnerable-go` são projetos para testar, e `examples/vulnerable-sbom/bom.cdx.json` é um SBOM.
+Em cada diretório e ecossistema, o `pip freeze` prevalece sobre o lock file, que prevalece sobre as declarações; um `package-lock.json` nunca se sobrepõe aos manifestos Python ao lado dele. Ambientes virtuais, `node_modules`, diretórios de build e diretórios marcados como cache, como o `target/` do Cargo, são ignorados. O uso provável é verificado para pacotes Python e, com uma busca heurística de imports em JavaScript, TypeScript e Go que o relatório identifica como tal, para pacotes npm e módulos Go; achados de Rust aparecem como "não verificado". `examples/vulnerable-node`, `examples/vulnerable-rust` e `examples/vulnerable-go` são projetos para testar, e `examples/vulnerable-sbom/bom.cdx.json` é um SBOM.
 
 ## Fontes, cache e modo offline
 

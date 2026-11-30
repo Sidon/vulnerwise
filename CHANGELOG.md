@@ -10,13 +10,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - `--no-osv-scanner`. osv-scanner is also not run with `--offline`, since it queries osv.dev itself.
 - osv-scanner in the consulted sources, with its version, path and the files it read, or why it was not run. A lock file it could not read is named as not analysed (`yarn.lock (needs osv-scanner)`), and a clean result then exits with 3.
 - Probable usage for npm packages: a heuristic scan (regular expressions) of `import`, `export ... from`, `import()` and `require()` in JavaScript and TypeScript files, skipping comments, relative paths, Node built-ins, `.d.ts`, `.min.js` and `node_modules`. The report labels it "heuristic"; it never changes the risk level. `examples/vulnerable-node` and `examples/vulnerable-yarn` now have a little code that imports some of their packages.
+- Probable usage for Go modules: a heuristic scan of `import` lines and blocks in `.go` files (skipping `vendor/` and `testdata/`), crediting each import path to the module with the longest matching path among the project's `go.mod` files. Labelled "heuristic". `examples/vulnerable-go` shows it.
 - yarn, pnpm, bun and pdm upgrade commands when their lock file is in the project, with `resolutions` / `overrides` / `[tool.pdm.resolution.overrides]` hints for transitive packages.
 
 ### Changed
 
 - The "Not analysed" summary row tells lock files not read from dependencies outside the supported ecosystems. The overall risk reads "Nothing analysed" ("Nada analisado") when no dependency could be checked.
 - The README limitations no longer say "PyPI only".
-- The usage cell of a package without an import scan reads "not checked (no import scan for crates.io)" (or Go) instead of "not checked (Python only)".
+- The usage cell of a package without an import scan reads "not checked (no import scan for crates.io)" instead of "not checked (Python only)".
 
 ## [0.2.0] - 2026-11-29
 

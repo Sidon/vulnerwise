@@ -8,10 +8,10 @@ from vulnerwise.adapters.manifests.osv_scanner import FILE_LABELS
 from vulnerwise.domain.ecosystem import Ecosystem
 from vulnerwise.domain.report import AuditReport
 
-USAGE_SCANNED = frozenset({Ecosystem.PYPI, Ecosystem.NPM})
+USAGE_SCANNED = frozenset({Ecosystem.PYPI, Ecosystem.NPM, Ecosystem.GO})
 """Ecosystems with an import scan; the others' usage cell says there is none."""
 
-HEURISTIC_USAGE = frozenset({Ecosystem.NPM})
+HEURISTIC_USAGE = frozenset({Ecosystem.NPM, Ecosystem.GO})
 """Ecosystems whose import scan uses regular expressions, labelled "heuristic"."""
 
 

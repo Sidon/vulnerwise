@@ -18,20 +18,20 @@ is called, and it never changes the risk level.
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Collection, Iterator
 from pathlib import Path
 
-from vulnerwise.adapters.manifests import skip_dir
+from vulnerwise.adapters.infra._text_scan import (
+    MAX_FILES,
+    blank_comments,
+    scan_files,
+    source_files,
+)
 from vulnerwise.domain.ecosystem import Ecosystem
-from vulnerwise.domain.report import SourceState, SourceStatus
+from vulnerwise.domain.report import SourceStatus
 
 NAME = "Code usage (JS/TS imports, heuristic)"
-MAX_FILES = 5000
-MAX_BYTES = 1_000_000
-MAX_EVIDENCE = 5
-
 EXTENSIONS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")
 _SKIPPED_SUFFIXES = (".d.ts", ".d.mts", ".d.cts", ".min.js", ".min.mjs", ".min.cjs")
 
@@ -53,8 +53,6 @@ _PATTERNS = (
     re.compile(r"\bexport\s+(?:type\s+)?(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*" + _Q),
     re.compile(r"\b(?:require|import)\s*\(\s*" + _Q + r"\s*\)"),
 )
-_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
-_LINE_COMMENT = re.compile(r"^\s*//.*$", re.MULTILINE)
 
 
 def package_of(specifier: str) -> str | None:
@@ -78,11 +76,6 @@ def package_of(specifier: str) -> str | None:
     return None if parts[0] in NODE_BUILTINS else parts[0]
 
 
-def _blank(match: re.Match[str]) -> str:
-    """A comment replaced by spaces and its newlines, so line numbers stay right."""
-    return re.sub(r"[^\n]", " ", match.group(0))
-
-
 def imports(text: str) -> Iterator[tuple[str, int]]:
     r"""Yield ``(package, line)`` for every import the patterns find in one file.
 
@@ -94,7 +87,7 @@ def imports(text: str) -> Iterator[tuple[str, int]]:
         >>> list(imports(src))
         [('lodash', 1), ('a', 3)]
     """
-    text = _LINE_COMMENT.sub(_blank, _BLOCK_COMMENT.sub(_blank, text))
+    text = blank_comments(text)
     found: list[tuple[int, str]] = []
     for pattern in _PATTERNS:
         for m in pattern.finditer(text):
@@ -124,14 +117,6 @@ class JsImportScanner:
         self._root = root if root.is_dir() else root.parent
         self._max_files = max_files
 
-    def _files(self) -> Iterator[Path]:
-        """Yield the project's JavaScript and TypeScript files in a stable order."""
-        for dirpath, dirnames, filenames in os.walk(self._root):
-            dirnames[:] = sorted(d for d in dirnames if not skip_dir(Path(dirpath), d))
-            for f in sorted(filenames):
-                if f.endswith(EXTENSIONS) and not f.endswith(_SKIPPED_SUFFIXES):
-                    yield Path(dirpath) / f
-
     def scan(self, package_names: Collection[str]) -> tuple[SourceStatus, dict[str, list[str]]]:
         """Find where each npm package is imported; see `UsageScanner.scan`.
 
@@ -139,32 +124,8 @@ class JsImportScanner:
             The status (OK, or PARTIAL at the file limit; unreadable files are
             counted in its detail) and each package's ``file:line`` evidence.
         """
-        evidence: dict[str, list[str]] = {name: [] for name in package_names}
-        files = errors = 0
-        truncated = False
-        for path in self._files():
-            if files >= self._max_files:
-                truncated = True
-                break
-            files += 1
-            try:
-                if path.stat().st_size > MAX_BYTES:
-                    continue
-                text = path.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                errors += 1
-                continue
-            rel = path.relative_to(self._root).as_posix()
-            for package, line in imports(text):
-                found = evidence.get(package)
-                ref = f"{rel}:{line}"
-                if found is not None and len(found) < MAX_EVIDENCE and ref not in found:
-                    found.append(ref)
-        detail = f"{files} JavaScript/TypeScript {'file' if files == 1 else 'files'} searched"
-        if errors:
-            detail += f"; {errors} not read"
-        state = SourceState.OK
-        if truncated:
-            state = SourceState.PARTIAL
-            detail += f"; limit of {self._max_files} files reached"
-        return SourceStatus(NAME, state, detail, required=False), evidence
+        files = source_files(
+            self._root, lambda f: f.endswith(EXTENSIONS) and not f.endswith(_SKIPPED_SUFFIXES)
+        )
+        kind = "JavaScript/TypeScript"
+        return scan_files(self._root, files, imports, package_names, (NAME, kind, self._max_files))

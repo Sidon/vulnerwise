@@ -33,8 +33,9 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 19 (osv-scanner reader) | Done 2026-11-29, commit `8d6bef8` |
 | Stage 20 (osv-scanner options, report, docs) | Done 2026-11-29 |
 | Stage 21 (JavaScript import heuristic) | Done 2026-11-29 |
-| Stages 22 and 23 | Next: stage 22 (Go import heuristic) |
-| Tests | 461 pass (including doctests) |
+| Stage 22 (Go import heuristic) | Done 2026-11-30 |
+| Stage 23 | Next: skill, docs and release 0.3.0 |
+| Tests | 468 pass (including doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
 Stages are numbered in the order they were added, not run. Stages 7 and 8 were added on 2026-11-26 and run before stage 6. Order from here:
@@ -44,7 +45,7 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 3. ~~Stage 8c~~ ✅ native packages: Copilot and Antigravity via Agent Plugins 1.0.
 4. ~~Pending~~ ✅ SonarLint complexity refactor.
 5. ~~v0.2~~ ✅ more ecosystems, stages 9 to 17, released 0.2.0 on 2026-11-29.
-6. **v0.3** (in progress): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 approved, stages 18 to 21 done.
+6. **v0.3** (in progress): osv-scanner and import heuristics, stages 18 to 23; decisions E1 to E8 approved, stages 18 to 22 done.
 
 ## v0.1: Python, publish-ready
 
@@ -393,9 +394,13 @@ v0.3 reads more lock files through osv-scanner, when the user already has it, an
 - Tests: `tests/test_js_usage.py` on `fixtures/js_usage` (forms read and ignored, limits, report cells in en/pt/JSON, risk unchanged by usage). Mutations of comment blanking, built-ins, skipped suffixes, the line rule and the heuristic label are all caught. Other examples: reports identical except the usage wording for Rust, Go and SBOM npm components. Tests: 461.
 - Docs: SKILL.md (relay "heuristic"), reference/report.md and limitations.md (what the regex misses), READMEs, CHANGELOG.
 
-### Stage 22: Go import heuristic
+### Stage 22: Go import heuristic ✅
 
-- Usage scanner for Go modules per E8. Report says "heuristic".
+- `adapters/infra/go_usage.py`: `GoImportScanner` (ecosystem Go), regular expressions for `import "p"`, `import alias "p"` (also backquoted) and `import ( ... )` blocks, comments blanked. `owner` credits an import path to the module with the longest matching path among the modules of every `go.mod` in the project plus those with findings, so `cloud.google.com/go/storage/x` is not credited to `cloud.google.com/go` even when only the parent has findings. `vendor/` and `testdata/` skipped; the standard library and the project's own packages match nothing.
+- `adapters/infra/_text_scan.py`: the walk, limits, comment blanking and status shared by the npm and Go scans (the npm reports are identical before and after the move).
+- Report: Go cells are labelled "heuristic" like npm; "Code usage (Go imports, heuristic)" in the sources. Only crates.io is left as "not checked (no import scan for crates.io)".
+- Known limit, documented: a module replaced in `go.mod` is audited under the replacement's path while the code imports the original, so it reads "import not found".
+- Real run on `examples/vulnerable-go` (its `main.go` already imported the modules): jwt-go, gin and x/text probable, x/sys not directly imported. Tests: `tests/test_go_usage.py` on `fixtures/go_usage`; mutations of the longest-prefix rule, the skipped directories, comment blanking, the go.mod module list and the heuristic label all caught. Tests: 468.
 
 ### Stage 23: skill, docs and release 0.3.0
 
