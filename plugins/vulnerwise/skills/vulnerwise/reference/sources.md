@@ -9,7 +9,8 @@
 | FIRST EPSS | Predicted probability of exploitation in the next 30 days, per CVE, with the model date. Queried for every relevant finding with a CVE. Used for ordering only. | no | https://api.first.org/data/v1/epss |
 | NVD | CVSS score when OSV has no computable score (for example, only CVSS 4.0). Queried only for pinned-version findings without a score. | no | https://services.nvd.nist.gov/rest/json/cves/2.0 |
 | pip-audit | Complement, only when it is on the PATH and only for pinned versions. | no | local executable |
-| Code usage | Import scan with `ast`. | no | local |
+| osv-scanner | Reads lock files vulnerwise has no reader for (`yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `pdm.lock`, `pylock.toml`...), only when osv-scanner 2 is already installed; only its package list is used. Never installed by vulnerwise. | no | local executable |
+| Code usage | Import scan: Python with `ast`; JavaScript, TypeScript and Go with regular expressions (labelled heuristic). | no | local |
 | Bandit | Unsafe patterns, only with `--bandit` and when it is on the PATH. | no | local executable |
 
 A required source that fails makes the report degraded and rules out the conclusion "no confirmed vulnerability". An optional source that fails is listed as a limitation.
@@ -17,6 +18,19 @@ A required source that fails makes the report degraded and rules out the conclus
 Records from different sources that share an ID (CVE, GHSA, PYSEC) are merged into one finding. The displayed ID follows the priority CVE > GHSA > PYSEC; the others become aliases. Affected ranges are combined (a conservative stance) and every CVSS score is kept.
 
 CVSS 3.0/3.1 is computed from the vector published by OSV, following the FIRST specification. CVSS 4.0 only has a score when NVD publishes one.
+
+## What leaves the machine
+
+| Destination | What is sent |
+|---|---|
+| OSV.dev | Package names, ecosystems and versions; advisory IDs |
+| NVD | CVE IDs, and `NVD_API_KEY` when set |
+| FIRST EPSS | CVE IDs |
+| CISA KEV | Nothing: the public catalog is downloaded whole |
+| osv-scanner, pip-audit (only if installed and used) | They send package names and versions to their own sources (osv-scanner to osv.dev; pip-audit to its vulnerability service) |
+| PyPI, through `uv` | The `packaging` library (and Python, if missing) is downloaded when the skill runs the CLI |
+
+No source code, file contents, file paths or personal data are sent, and there is no telemetry. Each request carries a `vulnerwise/<version>` User-Agent. Responses are cached on the local disk (see below); reports are written only where the user or the agent asks.
 
 ## EPSS
 
