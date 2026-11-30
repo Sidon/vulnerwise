@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
 ### Added
 
 - Optional osv-scanner reader: when osv-scanner 2 is already installed (on `PATH`, or in `$GOBIN`, `$GOPATH/bin`, `~/go/bin` or the Homebrew directories), it reads `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `pdm.lock` and `pylock.toml`, and the lock files of Ruby, PHP, Gradle, .NET, Dart, Elixir, R, Conan and Haskell. Only its package list is used; vulnerwise queries and evaluates the advisories as for any other lock file. Packages of ecosystems without version rules are named as not analysed. vulnerwise never installs osv-scanner. `examples/vulnerable-yarn` to try it.
@@ -55,6 +57,7 @@ First release. Python projects only.
 - Markdown reports in English (default) and Portuguese (`--lang pt-BR`), and a JSON report.
 - The NVD attribution notice required by its terms of use, printed whenever NVD was consulted.
 
-[Unreleased]: https://github.com/Sidon/vulnerwise/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Sidon/vulnerwise/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Sidon/vulnerwise/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Sidon/vulnerwise/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Sidon/vulnerwise/releases/tag/v0.1.0

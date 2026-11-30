@@ -1,10 +1,10 @@
 {
   "name": "vulnerwise",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Evidence-based audit of known vulnerabilities in project dependencies: OSV, CISA KEV, NVD and FIRST EPSS, with fix versions, risk and upgrade commands.",
   "author": { "name": "Sidon Duarte", "url": "https://github.com/Sidon" },
   "homepage": "https://github.com/Sidon/vulnerwise",
   "repository": "https://github.com/Sidon/vulnerwise",
   "license": "MIT",
-  "keywords": ["security", "vulnerabilities", "dependencies", "osv", "cve", "kev", "epss", "python", "npm", "cargo", "rust", "go", "sbom", "cyclonedx"]
+  "keywords": ["security", "vulnerabilities", "dependencies", "osv", "cve", "kev", "epss", "python", "npm", "cargo", "rust", "go", "sbom", "cyclonedx", "yarn", "pnpm", "osv-scanner"]
 }

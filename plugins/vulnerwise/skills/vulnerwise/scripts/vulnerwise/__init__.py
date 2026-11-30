@@ -9,4 +9,4 @@ Layout (hexagonal): `domain` holds the pure rules, `ports` the contracts, `adapt
 the I/O, `application` the use case, and `cli` wires them together.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

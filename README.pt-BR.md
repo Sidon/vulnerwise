@@ -12,7 +12,7 @@ A resposta vem com evidência. Cada ID, nota CVSS, versão corrigida, indicaçã
 
 O vulnerwise não tenta cobrir todos os formatos de lockfile; o [osv-scanner](https://github.com/google/osv-scanner) já faz isso, e o vulnerwise o usa, quando você o instalou, para ler os lock files que ele não lê sozinho. Ele é a camada que transforma dados de vulnerabilidade numa resposta que um agente pode dar sem exagerar. Objetivos e design em [docs/PROPOSAL.md](docs/PROPOSAL.md) (em inglês).
 
-Estado: v0.2.0 publicada: projetos Python, npm, Cargo e Go, e SBOMs CycloneDX. Veja o [roadmap](docs/PROPOSAL.md#roadmap).
+Estado: v0.3.0 publicada: projetos Python, npm, Cargo e Go, SBOMs CycloneDX, e lock files do yarn, pnpm, bun e pdm por meio de um osv-scanner opcional, instalado pelo usuário; busca heurística de imports em JavaScript, TypeScript e Go. Veja o [roadmap](docs/PROPOSAL.md#roadmap).
 
 ## Instalação
 

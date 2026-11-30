@@ -147,10 +147,13 @@ Detailed and done in [PLAN.md](PLAN.md) (stages 9 to 17); `go.sum` is not read (
 - Readers for package-lock.json, Cargo.lock, go.mod/go.sum and CycloneDX SBOM.
 - Fix commands for npm, cargo and go.
 
-### v0.3: breadth and usage
+### v0.3: breadth and usage ✅
 
-- An optional osv-scanner adapter (yarn, pnpm, Maven, Gemfile.lock, composer.lock, and others).
-- Import heuristics for JavaScript and Go, marked as heuristics.
+Detailed and done in [PLAN.md](PLAN.md) (stages 18 to 23, decisions E1 to E8).
+
+- An optional osv-scanner reader, used only when the user has installed osv-scanner 2, never installed by vulnerwise: yarn, pnpm, bun, pdm and pylock lock files are audited; Ruby, PHP, Maven/Gradle, .NET and other ecosystems' packages are named as not analysed, since vulnerwise has no version rules for them.
+- Import heuristics for JavaScript/TypeScript and Go, marked as heuristics.
+- yarn, pnpm, bun and pdm upgrade commands.
 
 ## Open questions
 
