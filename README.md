@@ -48,7 +48,13 @@ Claude runs the CLI, reads the full report, and replies with the risk summary, t
 
 ## Other agents
 
-The plugin also installs natively in GitHub Copilot CLI, with the same marketplace as Claude Code:
+The plugin also installs natively in GitHub Copilot CLI. It is listed in the [Awesome Copilot](https://github.com/github/awesome-copilot) marketplace:
+
+```bash
+copilot plugin install vulnerwise@awesome-copilot
+```
+
+If Copilot CLI does not know that marketplace yet, add it first with `copilot plugin marketplace add github/awesome-copilot`. Awesome Copilot pins each listed version, so a new vulnerwise release reaches it a little later. To get the latest release at once, use this repository as the marketplace, the same one Claude Code uses:
 
 ```bash
 copilot plugin marketplace add Sidon/vulnerwise

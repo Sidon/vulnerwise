@@ -50,7 +50,13 @@ Para receber o relatório Markdown em português, peça explicitamente; a CLI us
 
 ## Outros agentes
 
-O plugin também instala de forma nativa no GitHub Copilot CLI, com o mesmo marketplace do Claude Code:
+O plugin também instala de forma nativa no GitHub Copilot CLI. Ele está listado no marketplace [Awesome Copilot](https://github.com/github/awesome-copilot):
+
+```bash
+copilot plugin install vulnerwise@awesome-copilot
+```
+
+Se o Copilot CLI ainda não conhece esse marketplace, adicione-o antes com `copilot plugin marketplace add github/awesome-copilot`. O Awesome Copilot fixa cada versão listada, então uma nova versão do vulnerwise chega lá um pouco depois. Para ter a versão mais recente na hora, use este repositório como marketplace, o mesmo do Claude Code:
 
 ```bash
 copilot plugin marketplace add Sidon/vulnerwise

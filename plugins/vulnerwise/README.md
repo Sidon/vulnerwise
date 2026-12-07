@@ -12,6 +12,8 @@ Ask "do my dependencies have known vulnerabilities?" in a Python, npm, Rust or G
 
 On older Claude Code versions: `/plugin marketplace add Sidon/vulnerwise`, then `/plugin install vulnerwise@vulnerwise`.
 
+In GitHub Copilot CLI, from the [Awesome Copilot](https://github.com/github/awesome-copilot) marketplace: `copilot plugin install vulnerwise@awesome-copilot`.
+
 ## How it answers
 
 The report never overstates: a floating version is "indeterminate", a CVE missing from KEV is "not in the catalog", a failed source marks the report "degraded", and every claim carries its source and query date.
