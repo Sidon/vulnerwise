@@ -12,7 +12,7 @@ It answers with evidence. Every ID, CVSS score, fixed version, exploitation flag
 
 vulnerwise does not try to cover every lockfile format; [osv-scanner](https://github.com/google/osv-scanner) already does that, and vulnerwise uses it, when you have installed it, to read the lock files it has no reader for. It is the layer that turns vulnerability data into an answer an agent can give without overstating it. See [docs/PROPOSAL.md](docs/PROPOSAL.md) for the goals and design.
 
-Status: v0.3.0 released: Python, npm, Cargo and Go projects, CycloneDX SBOMs, and yarn, pnpm, bun and pdm lock files through an optional, user-installed osv-scanner; heuristic import checks for JavaScript, TypeScript and Go. See the [roadmap](docs/PROPOSAL.md#roadmap).
+Status: v0.3.1 released: Python, npm, Cargo and Go projects, CycloneDX SBOMs, and yarn, pnpm, bun and pdm lock files through an optional, user-installed osv-scanner; heuristic import checks for JavaScript, TypeScript and Go. See the [roadmap](docs/PROPOSAL.md#roadmap).
 
 ## Install
 

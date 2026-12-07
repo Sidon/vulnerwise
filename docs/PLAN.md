@@ -35,6 +35,7 @@ Working rules (from CLAUDE.md and how the project has run so far):
 | Stage 21 (JavaScript import heuristic) | Done 2026-11-29 |
 | Stage 22 (Go import heuristic) | Done 2026-11-30 |
 | Stage 23 (release 0.3.0) | Done 2026-11-30: tag `v0.3.0` on `8867862`, GitHub release |
+| Release 0.3.1 | 2026-12-07: plugin README, icon and Awesome Copilot install; listed in Awesome Copilot since 2026-12-07 (github/awesome-copilot#6676) |
 | Tests | 468 pass (including doctests) |
 | Remote / push | Private repo github.com/Sidon/vulnerwise created and pushed on 2026-11-25 at the user's request. Public since 2026-11-28 (stage 6) |
 
@@ -46,6 +47,7 @@ Stages are numbered in the order they were added, not run. Stages 7 and 8 were a
 4. ~~Pending~~ ✅ SonarLint complexity refactor.
 5. ~~v0.2~~ ✅ more ecosystems, stages 9 to 17, released 0.2.0 on 2026-11-29.
 6. ~~v0.3~~ ✅ osv-scanner and import heuristics, stages 18 to 23, released 0.3.0 on 2026-11-30.
+7. ~~0.3.1~~ ✅ docs-only release (plugin README, icon), 2026-12-07.
 
 ## v0.1: Python, publish-ready
 

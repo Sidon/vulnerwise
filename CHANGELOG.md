@@ -4,6 +4,17 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-07
+
+No change to the CLI or its reports.
+
+### Added
+
+- A README inside the plugin, shown by plugin marketplaces, with what the skill needs and what it sends.
+- The plugin icon.
+- `reference/sources.md` says what leaves the machine: package names, versions and CVE IDs, never source code or file contents.
+- Install from the Awesome Copilot marketplace in GitHub Copilot CLI: `copilot plugin install vulnerwise@awesome-copilot`.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
@@ -57,7 +68,8 @@ First release. Python projects only.
 - Markdown reports in English (default) and Portuguese (`--lang pt-BR`), and a JSON report.
 - The NVD attribution notice required by its terms of use, printed whenever NVD was consulted.
 
-[Unreleased]: https://github.com/Sidon/vulnerwise/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Sidon/vulnerwise/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Sidon/vulnerwise/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Sidon/vulnerwise/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Sidon/vulnerwise/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Sidon/vulnerwise/releases/tag/v0.1.0
